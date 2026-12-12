@@ -52,6 +52,18 @@ export interface FindOptions {
   /** Goose data folders to probe (each holding `sessions/`). Default: `$GOOSE_PATH_ROOT/data`, else the known per-OS locations. */
   gooseDataDirs?: readonly string[];
   /**
+   * Crush per-project data folders (each holding `crush.db`). Default: the
+   * `data_dir` values in the global `projects.json` registry, plus
+   * `CRUSH_DATA_DIR` when set.
+   */
+  crushDataDirs?: readonly string[];
+  /**
+   * Crush global data folder (holding `projects.json`). Default:
+   * `CRUSH_GLOBAL_DATA`, else `$XDG_DATA_HOME/crush`, else `~/.local/share/crush`
+   * (`%LOCALAPPDATA%\crush` on Windows).
+   */
+  crushGlobalData?: string;
+  /**
    * Cursor user folders (each holding `User/globalStorage/state.vscdb`).
    * Default: `~/Library/Application Support/Cursor`, `$XDG_CONFIG_HOME/Cursor`
    * (else `~/.config/Cursor`) and `%APPDATA%\Cursor` (else

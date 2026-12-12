@@ -22,8 +22,9 @@ export type AgentId =
   | 'continue'
   | 'goose'
   | 'cursor'
-  | 'kimi-code';
-export const AGENTS: readonly AgentId[] = ['claude-code', 'codex', 'gemini-cli', 'qwen-code', 'opencode', 'kilo', 'cline', 'roo-code', 'copilot-cli', 'continue', 'goose', 'cursor', 'kimi-code'];
+  | 'kimi-code'
+  | 'crush';
+export const AGENTS: readonly AgentId[] = ['claude-code', 'codex', 'gemini-cli', 'qwen-code', 'opencode', 'kilo', 'cline', 'roo-code', 'copilot-cli', 'continue', 'goose', 'cursor', 'kimi-code', 'crush'];
 
 /**
  * A session file found on disk, before it is parsed. Cheap to produce:
@@ -123,7 +124,8 @@ export interface SessionInfoEvent extends EventBase {
   origin?: string;
   /**
    * False when the agent's files hold no token counts for this session
-   * (Cursor), so its zero usage means unknown, not free.
+   * (Cursor, Crush), so its zero usage means unknown, not free. A usage
+   * event with tokens clears it; one with only a recorded `cost` does not.
    */
   usageRecorded?: boolean;
 }

@@ -1,0 +1,14 @@
+{
+  "projects": [
+    {
+      "path": "/work/demo",
+      "data_dir": "/work/demo/.crush",
+      "last_accessed": "2026-11-20T10:00:00Z"
+    },
+    {
+      "path": "/work/other",
+      "data_dir": "custom-crush",
+      "last_accessed": "2026-11-19T10:00:00Z"
+    }
+  ]
+}

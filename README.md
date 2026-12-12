@@ -8,7 +8,7 @@ Status: version 0.1.2. The API may change before 1.0 (see [Stability](#stability
 
 What the package provides:
 
-- Thirteen agents behind one schema.
+- Fourteen agents behind one schema.
 - A `doctor` command that reports, per agent and agent version, every record type and field the adapters do not know, with `--strict` for CI and `--redact` for pasting a report into a public issue (`--redact` replaces every path with the agent name and a short hash).
 - Token usage mapped to one rule for every agent, including agents that changed their own rule over time (the adapters apply the rule in force when each record was written).
 - Model calls copied into resumed and forked sessions are counted once.
@@ -39,6 +39,7 @@ Installing the package provides the `agent-session-trail` command. `npx agent-se
 | Goose | `sessions/sessions.db` in its data folders | SQLite | Published DDL and fixtures |
 | Cursor | `User/globalStorage/state.vscdb` in Cursor's user folder; `~/.cursor` for the Agent CLI | SQLite key-value rows; JSONL transcripts | Other parsers and fixtures |
 | Kimi Code | `~/.kimi-code/sessions`, `KIMI_CODE_HOME`, the Kimi desktop app's runtime home; `~/.kimi/sessions` and `KIMI_SHARE_DIR` for the older Kimi CLI | JSONL wire logs; JSONL context files | Published source and fixtures |
+| Crush | `crush.db` in each project's data folder (default `<project>/.crush`), listed in `projects.json` under `~/.local/share/crush` (`CRUSH_GLOBAL_DATA`, `XDG_DATA_HOME`, `%LOCALAPPDATA%` on Windows); `CRUSH_DATA_DIR` | SQLite | Published source and fixtures |
 
 Every location honours the environment variable the agent itself reads, and every default resolves under a `home` option, so tests and tools can point the library at any folder. [docs/formats.md](docs/formats.md) holds the per-agent source trail: where each agent stores history, its record shapes, the source files that write them and other parsers.
 
@@ -50,9 +51,11 @@ Cursor keeps no usable token counts on disk: current builds write every count as
 
 Kimi Code records the model alias from its config (`kimi-code/kimi-for-coding`) on each call. The model id comes from the same file where it names one (a request record, or the model steps of the turn); otherwise the alias stays. The models of the Kimi Code sign-in (`kimi-for-coding`, `kimi-for-coding-highspeed`, `k3`) have no published per-token rate, so `stats` lists their calls as unpriced. Sessions that Kimi Code imported from the older Kimi CLI, and Kimi CLI sessions older than its wire log, hold no token counts and are marked `usageRecorded: false`.
 
+Crush keeps no token counts of its calls on disk. The `prompt_tokens` and `completion_tokens` columns of a Crush session hold the size of the context at its last step (reset to an estimate after a compaction), not totals, so every Crush session is marked `usageRecorded: false`. The dollar cost Crush recorded is a total and is reported: one usage event per top-level session, with no tokens, carrying the cost of the session and of its subagents (Crush adds a subagent's cost to its parent's, so subagent sessions report none). `stats` therefore shows Crush cost but no Crush tokens, and counts one call per session. Models on a flat-rate plan record no cost.
+
 ## Requirements
 
-Node 22.13 or later, the first release where Node's built-in `node:sqlite` loads without a flag. Agents that store history in SQLite (OpenCode, Kilo, Goose, Cursor) are read with it. CI runs Node 22, 24 and 26.
+Node 22.13 or later, the first release where Node's built-in `node:sqlite` loads without a flag. Agents that store history in SQLite (OpenCode, Kilo, Goose, Crush, Cursor) are read with it. CI runs Node 22, 24 and 26.
 
 On a Node without `node:sqlite`, each database becomes one `unknown` event with the reason, `doctor` lists it as not checked rather than drift, and nothing throws. Cline SDK sessions, Roo Code and legacy Kilo Code tasks still read without their SQLite indexes (Cline's index, and VS Code's task list `state.vscdb` for a Roo or Kilo task's title and folder). Node 22 prints an `ExperimentalWarning` when `node:sqlite` first loads. The CLI hides that warning, and a program using the library sees it unless it filters it.
 
@@ -183,7 +186,7 @@ agent-session-trail doctor [--agent <a>] [--file <path>]... [--json] [--strict] 
 
 agent-session-trail is read-only on agent files and databases and makes no network connections. The only file it writes is its own usage cache (see [Usage cache](#usage-cache)). Session content printed by `list` and `show` has terminal control characters escaped. A hostile or broken file becomes `unknown` events, never an exception.
 
-A SQLite store in WAL mode (OpenCode, Kilo, Goose) is read through its `-wal` and `-shm` files when they exist, as any SQLite reader does: that is how the agent leaves them while it runs. When neither exists, on Node 22.15 or later the store is opened as immutable and neither is created. Node 22.13 and 22.14 cannot open it that way, so SQLite creates both there. When only one of the two exists, SQLite creates the other. Side files are never deleted.
+A SQLite store in WAL mode (OpenCode, Kilo, Goose, Crush) is read through its `-wal` and `-shm` files when they exist, as any SQLite reader does: that is how the agent leaves them while it runs. When neither exists, on Node 22.15 or later the store is opened as immutable and neither is created. Node 22.13 and 22.14 cannot open it that way, so SQLite creates both there. When only one of the two exists, SQLite creates the other. Side files are never deleted.
 
 ## Adding an agent
 
@@ -229,6 +232,7 @@ Steps for a new agent:
 | Goose | No | aaif-goose/goose DDL and source |
 | Cursor | No | Reverse-engineered: codeburn and jazzyalex/agent-sessions parsers; token counts are zero in current builds |
 | Kimi Code and Kimi CLI | No | MoonshotAI/kimi-code source and its generated wire record manifest; MoonshotAI/kimi-cli source |
+| Crush | No | charmbracelet/crush source at v1.0.0, and the message types of older releases |
 
 ## Stability
 

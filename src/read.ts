@@ -106,7 +106,7 @@ export class SessionBuilder {
         if (e.model) this.model(e.model);
         if (e.parentSessionId && !s.parentSessionId) s.parentSessionId = e.parentSessionId;
         if (e.subagent) s.subagent = { ...e.subagent, ...s.subagent };
-        // A session (or a whole database read as one) with any usage event has recorded usage.
+        // A session (or a whole database read as one) with any usage event that carries tokens has recorded usage.
         if (e.usageRecorded !== undefined && !this.usageSeen) s.usageRecorded = e.usageRecorded;
         break;
       case 'message':
@@ -127,8 +127,12 @@ export class SessionBuilder {
         s.counts.unknown++;
         break;
       case 'usage':
-        this.usageSeen = true;
-        delete s.usageRecorded;
+        // A usage event with no tokens carries only a recorded cost (Crush, whose files keep a dollar total
+        // but no token counts; Roo condense costs): it says nothing about whether tokens were recorded.
+        if (e.usage.input || e.usage.output || e.usage.cacheRead || e.usage.cacheWrite) {
+          this.usageSeen = true;
+          delete s.usageRecorded;
+        }
         if (e.model) this.model(e.model);
         s.usage.input += e.usage.input;
         s.usage.output += e.usage.output;

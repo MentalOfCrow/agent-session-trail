@@ -235,3 +235,28 @@ test('doctor prints a file name with a newline in it on one line', { skip: proce
   assert.ok(!r.out.split('\n').some((l) => l.trim() === 'note: FORGED LINE'), r.out);
   assert.match(r.out, /\\n  note: FORGED LINE\\n\.jsonl/);
 });
+
+sqliteTest('Crush through the CLI: show prints the recorded cost, stats counts the root cost once, doctor is clean', async () => {
+  const { buildDb } = await import('./helpers.js');
+  const { readFile } = await import('node:fs/promises');
+  const root = mkdtempSync(join(tmpdir(), 'agent-session-trail-crush-cli-'));
+  const data = join(root, 'demo', '.crush');
+  mkdirSync(data, { recursive: true });
+  await buildDb(join(data, 'crush.db'), (await readFile(FIXTURES + 'crush/schema.sql', 'utf8')) + (await readFile(FIXTURES + 'crush/sessions.sql', 'utf8')));
+  const env = { CRUSH_DATA_DIR: data, CODEX_HOME: join(NO_HOME, 'codex'), AGENT_SESSION_TRAIL_CACHE_DIR: join(root, 'cache') };
+
+  const show = run(env, 'show', '11111111-1111-4111-8111-111111111111');
+  assert.equal(show.code, 0, show.err);
+  assert.match(show.out, /Tokens: not recorded in the files \(unknown, not zero\)/);
+  assert.match(show.out, /usage claude-sonnet-4-5: recorded cost \$0\.15, no token counts/);
+
+  const stats = run(env, 'stats', '--agent', 'crush', '--utc', '--json');
+  assert.equal(stats.code, 0, stats.err);
+  const rows = (JSON.parse(stats.out) as { rows: { calls: number; recordedCost: number }[] }).rows;
+  assert.equal(rows.reduce((n, r) => n + r.calls, 0), 1);
+  assert.ok(Math.abs(rows.reduce((n, r) => n + r.recordedCost, 0) - 0.15) < 1e-9, stats.out);
+
+  const doctor = run(env, 'doctor', '--strict', '--agent', 'crush');
+  assert.equal(doctor.code, 0, doctor.out + doctor.err);
+  assert.match(doctor.out, /sessions with no token counts on disk 3/);
+});

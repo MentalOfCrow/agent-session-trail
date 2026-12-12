@@ -26,3 +26,15 @@ test('SessionBuilder keeps a timestamp that does not parse, in string order', ()
   assert.equal(s.startedAt, 'a-not-a-date');
   assert.equal(s.endedAt, 'b-not-a-date');
 });
+
+test('SessionBuilder: a usage event with only a recorded cost keeps usageRecorded false; one with tokens clears it', () => {
+  const b = new SessionBuilder(ref);
+  b.add({ kind: 'session_info', line: 1, usageRecorded: false });
+  b.add({ kind: 'usage', line: 2, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, cost: 0.5 });
+  b.add({ kind: 'session_info', line: 3, usageRecorded: false });
+  assert.equal(b.result().usageRecorded, false);
+  assert.equal(b.result().recordedCost, 0.5);
+  b.add({ kind: 'usage', line: 4, usage: { input: 10, output: 1, cacheRead: 0, cacheWrite: 0 } });
+  b.add({ kind: 'session_info', line: 5, usageRecorded: false });
+  assert.equal(b.result().usageRecorded, undefined);
+});

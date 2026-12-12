@@ -24,7 +24,8 @@ Agents: ${AGENTS.join(', ')}.
 Each agent's sessions are read from its default folder or the variable the
 agent itself honours (CLAUDE_CONFIG_DIR, CODEX_HOME, GEMINI_CLI_HOME,
 QWEN_HOME, XDG_DATA_HOME and OPENCODE_DB or KILO_DB, CLINE_DIR, COPILOT_HOME,
-CONTINUE_GLOBAL_DIR, GOOSE_PATH_ROOT, KIMI_CODE_HOME, KIMI_SHARE_DIR; Cursor:
+CONTINUE_GLOBAL_DIR, GOOSE_PATH_ROOT, KIMI_CODE_HOME, KIMI_SHARE_DIR,
+CRUSH_GLOBAL_DATA and CRUSH_DATA_DIR; Cursor:
 its user folder under XDG_CONFIG_HOME or APPDATA, and ~/.cursor). Task folders of Cline, Roo Code and
 the legacy Kilo Code extension are read from every VS Code-family editor's
 storage and from a storage folder set in its user settings. History is never
@@ -287,6 +288,10 @@ function describe(e: SessionEvent, full: boolean): string | undefined {
       return `tool result ${field(e.name ?? '?')} ${field(e.callId)}${e.isError ? ' (error)' : ''}: ${t(e.output)}`;
     case 'usage': {
       const u = e.usage;
+      // A cost-only event (Crush records a dollar total but no token counts): zeros would read as a free call.
+      if (e.cost !== undefined && !u.input && !u.output && !u.cacheRead && !u.cacheWrite) {
+        return `usage ${field(e.model ?? '')}: recorded cost $${e.cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}, no token counts`;
+      }
       return `usage ${field(e.model ?? '')}: in ${n(u.input)}, out ${n(u.output)}, cache read ${n(u.cacheRead)}, cache write ${n(u.cacheWrite)}`;
     }
     case 'compaction':
