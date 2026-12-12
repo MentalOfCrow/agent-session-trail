@@ -3,8 +3,8 @@
 # change their byte sizes and line content and make tests depend on the OS.
 * text=auto eol=lf
 
-# Binary formats an agent may write; never converted. No such file is
-# committed today (SQLite fixtures are .sql text built at test time).
+# Binary formats an agent may write; never converted. SQLite fixtures are
+# .sql text built at test time; the compressed fixtures (.zst, .gz) are binary.
 *.db binary
 *.sqlite binary
 *.vscdb binary
@@ -14,3 +14,4 @@
 *.jpg binary
 *.gif binary
 *.webp binary
+*.gz binary

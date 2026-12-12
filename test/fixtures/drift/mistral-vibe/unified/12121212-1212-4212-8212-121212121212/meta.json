@@ -1,0 +1,16 @@
+{
+  "session_id": "12121212-1212-4212-8212-121212121212",
+  "start_time": "2026-11-28T08:00:00+00:00",
+  "end_time": null,
+  "git_commit": null,
+  "git_branch": null,
+  "environment": {},
+  "username": "demo",
+  "future_meta": true,
+  "token_usage": {
+    "input_tokens": 10,
+    "output_tokens": 1,
+    "total_tokens": 11,
+    "future_tokens": 3
+  }
+}

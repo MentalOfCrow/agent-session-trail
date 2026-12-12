@@ -1,0 +1,4 @@
+{"role":"user","content":"Describe this screenshot","message_id":"c-user-1","images":[{"source":{"kind":"file","path":"/work/custom/screen.png"},"alias":"image","mime_type":"image/png"}]}
+{"role":"assistant","content":"It shows a login form.","message_id":"c-assistant-1","reasoning_payloads":[{"type":"encrypted","data":"opaque"}],"reasoning_message_id":"c-reasoning-1"}
+{"role":"user","content":"Earlier requests:\n- Describe this screenshot\n\nSummary: a login form was described.","message_id":"c-compaction-1","injected":true,"context_boundary":"compaction"}
+{"role":"assistant","content":"Ready to continue.","message_id":"c-assistant-2"}

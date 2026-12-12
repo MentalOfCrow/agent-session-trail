@@ -24,11 +24,13 @@ Agents: ${AGENTS.join(', ')}.
 Each agent's sessions are read from its default folder or the variable the
 agent itself honours (CLAUDE_CONFIG_DIR, CODEX_HOME, GEMINI_CLI_HOME,
 QWEN_HOME, XDG_DATA_HOME and OPENCODE_DB or KILO_DB, CLINE_DIR, COPILOT_HOME,
-CONTINUE_GLOBAL_DIR, GOOSE_PATH_ROOT, KIMI_CODE_HOME, KIMI_SHARE_DIR, VIBE_HOME; Cursor:
-its user folder under XDG_CONFIG_HOME or APPDATA, and ~/.cursor). Task folders of Cline, Roo Code and
-the legacy Kilo Code extension are read from every VS Code-family editor's
-storage and from a storage folder set in its user settings. History is never
-changed; the only file of its own written is the stats cache
+CONTINUE_GLOBAL_DIR, GOOSE_PATH_ROOT, KIMI_CODE_HOME, KIMI_SHARE_DIR,
+VIBE_HOME and VIBE_SESSION_LOGGING__SAVE_DIR; Cursor: its user folder under
+XDG_CONFIG_HOME or APPDATA, and ~/.cursor). Mistral Vibe's session folder is
+also read from session_logging.save_dir in its config.toml. Task folders of
+Cline, Roo Code and the legacy Kilo Code extension are read from every
+VS Code-family editor's storage and from a storage folder set in its user
+settings. History is never changed; the only file of its own written is the stats cache
 (AGENT_SESSION_TRAIL_CACHE_DIR overrides where). A SQLite store in WAL mode is read
 through its -wal and -shm files when they exist, as any SQLite reader does;
 when neither exists none is created (Node 22.15 or later).

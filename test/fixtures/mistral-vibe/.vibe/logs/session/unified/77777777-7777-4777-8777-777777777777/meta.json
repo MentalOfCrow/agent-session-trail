@@ -1,0 +1,21 @@
+{
+  "session_id": "77777777-7777-4777-8777-777777777777",
+  "parent_session_id": null,
+  "start_time": "2026-11-27T11:00:00+00:00",
+  "end_time": "2026-11-27T11:30:00+00:00",
+  "git_commit": null,
+  "git_branch": null,
+  "environment": {
+    "working_directory": "/work/target-demo"
+  },
+  "username": "demo",
+  "title": "Target runtime session",
+  "title_source": "auto",
+  "runtime": "target",
+  "token_usage": {
+    "input_tokens": 900,
+    "output_tokens": 90,
+    "total_tokens": 990,
+    "cached_input_tokens": 100
+  }
+}

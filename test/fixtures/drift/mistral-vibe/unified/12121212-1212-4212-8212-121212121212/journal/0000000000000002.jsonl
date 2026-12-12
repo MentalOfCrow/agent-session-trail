@@ -1,0 +1,2 @@
+{"payload":{"anything":true},"previous_record_sha256":null,"recovery_journal_record_version":1,"sequence":2,"type":"future_record","record_sha256":"a6b6118184588ec738268cfa8ce6df1e3f6706098e98cba509dded78d83aa389"}
+{"payload":{"delta":[{"entry":{},"op":"future_op"}],"watermark":2},"previous_record_sha256":"a6b6118184588ec738268cfa8ce6df1e3f6706098e98cba509dded78d83aa389","recovery_journal_record_version":1,"sequence":3,"type":"projection_delta","record_sha256":"2f37530e3afd8ac520a003675ce812f26e45908a822a6629e765be0e6a8f2e58"}

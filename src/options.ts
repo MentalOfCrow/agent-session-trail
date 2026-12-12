@@ -70,9 +70,14 @@ export interface FindOptions {
   kimiCodeHomes?: readonly string[];
   /** The older Kimi CLI's share folder (holding `sessions/` and `kimi.json`). Default: KIMI_SHARE_DIR, else `~/.kimi`. */
   kimiShareDir?: string;
-  /** Vibe home. Default: VIBE_HOME, else ~/.vibe. */
+  /** Mistral Vibe home (holding `config.toml` and `logs/session/`). Default: VIBE_HOME, else `~/.vibe`. */
   vibeHome?: string;
-  /** Directory holding Vibe 2.x sessions. Overrides the default <vibeHome>/logs/session. */
+  /**
+   * Mistral Vibe's session folder (`session_logging.save_dir`), holding 2.x
+   * session folders and the Unified store `unified/`. Default: VIBE_SESSION_LOGGING__SAVE_DIR,
+   * VIBE_SESSION_LOGGING or `[session_logging] save_dir` in `<vibeHome>/config.toml`,
+   * plus `<vibeHome>/logs/session`. When set, only this folder is read.
+   */
   vibeSessionDir?: string;
   /** Include archived sessions (Codex `archived_sessions/`). Default true. */
   includeArchived?: boolean;

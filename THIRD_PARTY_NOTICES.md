@@ -55,3 +55,4 @@ The agents' own sources and types:
 - Goose (aaif-goose/goose, Apache-2.0).
 - Kimi Code (MoonshotAI/kimi-code, MIT), read at commit 2dc6a9a97b56cc8480983f56154c56acbebe886c: the wire record manifest, the official wire reader, the session layout and the usage writer.
 - Kimi CLI (MoonshotAI/kimi-cli, Apache-2.0), read at commit 9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82: the wire message types, the kosong message and usage models, and the session layout.
+- Mistral Vibe (mistralai/mistral-vibe, Apache-2.0), read at the release tags v2.0.0 to v3.2.3 (v2.9.6 626f905186637a5e528e0c647b1c9f517378a98c, v2.26.1 4ae5c5955da8e761318916bdb1a7f46f0b50c7d0, v3.2.3 35af0100f57d59ec8b259de2d448527680176943): the 2.x session logger and message, metadata and stats types, the Unified session store, its history projection and the app server's session metadata.

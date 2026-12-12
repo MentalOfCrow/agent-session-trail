@@ -2,6 +2,12 @@
 
 All notable changes to this package are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a release that breaks the public API or the event schema raises the minor version (0.1 to 0.2) and says so under "Breaking"; fixes and additions raise the patch version.
 
+## Unreleased
+
+### Added
+
+- Mistral Vibe, as the agent `mistral-vibe`, every 2.x and 3.x release. Two layouts are read: 2.x session folders (`<prefix>_<date>_<time>_<id>/` with `messages.jsonl` and `meta.json`, written by Vibe 2.0 to 2.26) and the Unified session store (`unified/<session id>/`, every session of Vibe 2.26 and 3.x: the store's generations, pooled and gzip history chunks, journal and log layout). Sessions are found under `~/.vibe/logs/session`, `VIBE_HOME`, and a `session_logging.save_dir` set in `config.toml`, `VIBE_SESSION_LOGGING__SAVE_DIR` or `VIBE_SESSION_LOGGING`. Usage is one event per session from Vibe's cumulative totals, with cached prompt tokens split out where Vibe records them (2.23.2 and later, and the Unified store); a 2.x folder started by a compaction or rewind counts only its own tokens. `doctor` reports unknown fields, records, history entries and store versions of both layouts. New options `vibeHome` and `vibeSessionDir`.
+
 ## 0.1.2 (2026-12-10)
 
 ### Added

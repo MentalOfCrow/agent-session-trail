@@ -1,0 +1,24 @@
+{
+  "session_id": "44444444-4444-4444-8444-444444444444",
+  "parent_session_id": null,
+  "start_time": "2026-11-25T09:00:00+00:00",
+  "end_time": "2026-11-25T09:06:00+00:00",
+  "git_commit": "abcdef0123456789",
+  "git_branch": "demo",
+  "environment": {
+    "working_directory": "/work/demo"
+  },
+  "origin_directory": "/work/demo",
+  "username": "demo",
+  "child_sessions": [],
+  "loops": [],
+  "title": "Fix the build",
+  "title_source": "auto",
+  "config": {
+    "active_model": "devstral",
+    "model_name": "devstral-2"
+  },
+  "runtime": "local",
+  "artifacts": [],
+  "worktrees": []
+}
