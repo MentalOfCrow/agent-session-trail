@@ -2,6 +2,12 @@
 
 All notable changes to this package are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a release that breaks the public API or the event schema raises the minor version (0.1 to 0.2) and says so under "Breaking"; fixes and additions raise the patch version.
 
+## Unreleased
+
+### Added
+
+- Pi (earendil-works/pi), as the agent `pi`. Session files under `~/.pi/agent/sessions/<cwd folder>` (`PI_CODING_AGENT_DIR` moves the agent folder; `PI_CODING_AGENT_SESSION_DIR` or the `sessionDir` setting in its `settings.json` names one flat session folder instead) are read into the schema, session format versions 1 to 3, including files written by Pi 0.30.2 and older, which have no version field and name a branch's source in `branchedFrom`. Usage comes from assistant messages (the provider-reported `responseModel` when present), `usage` entries, compactions, branch summaries and tool results; a request that failed with zero tokens is not a call. Calls that forks and branches copy into other files are counted once. `doctor` reports unknown entry types, message roles and fields. New options `piDir` and `piSessionDir`.
+
 ## 0.1.2 (2026-12-10)
 
 ### Added

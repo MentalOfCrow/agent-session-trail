@@ -39,7 +39,7 @@ Installing the package provides the `agent-session-trail` command. `npx agent-se
 | Goose | `sessions/sessions.db` in its data folders | SQLite | Published DDL and fixtures |
 | Cursor | `User/globalStorage/state.vscdb` in Cursor's user folder; `~/.cursor` for the Agent CLI | SQLite key-value rows; JSONL transcripts | Other parsers and fixtures |
 | Kimi Code | `~/.kimi-code/sessions`, `KIMI_CODE_HOME`, the Kimi desktop app's runtime home; `~/.kimi/sessions` and `KIMI_SHARE_DIR` for the older Kimi CLI | JSONL wire logs; JSONL context files | Published source and fixtures |
-| Pi | `~/.pi/agent/sessions`, `PI_CODING_AGENT_SESSION_DIR`, `PI_CODING_AGENT_DIR` | JSONL tree | Published source and fixtures |
+| Pi | `~/.pi/agent/sessions`, `PI_CODING_AGENT_DIR`; one session folder from `PI_CODING_AGENT_SESSION_DIR` or the `sessionDir` setting | JSONL tree (session format versions 1 to 3) | Published source and fixtures |
 
 Every location honours the environment variable the agent itself reads, and every default resolves under a `home` option, so tests and tools can point the library at any folder. [docs/formats.md](docs/formats.md) holds the per-agent source trail: where each agent stores history, its record shapes, the source files that write them and other parsers.
 
@@ -50,6 +50,8 @@ Only Claude Code and Codex CLI have been read against real files. The other adap
 Cursor keeps no usable token counts on disk: current builds write every count as zero and the Agent CLI writes none. agent-session-trail reports Cursor usage only where a real count exists, never estimates it, and marks every other session `usageRecorded: false` (unknown, not free). Cursor is closed source, so its adapter is reverse-engineered from open parsers and is the most likely to drift.
 
 Kimi Code records the model alias from its config (`kimi-code/kimi-for-coding`) on each call. The model id comes from the same file where it names one (a request record, or the model steps of the turn); otherwise the alias stays. The models of the Kimi Code sign-in (`kimi-for-coding`, `kimi-for-coding-highspeed`, `k3`) have no published per-token rate, so `stats` lists their calls as unpriced. Sessions that Kimi Code imported from the older Kimi CLI, and Kimi CLI sessions older than its wire log, hold no token counts and are marked `usageRecorded: false`.
+
+Pi stores usage on each assistant message, plus `usage` entries, compactions, branch summaries and tool results. Pi names no model for the last three, so neither does agent-session-trail: `stats` uses the dollars Pi recorded and lists them as unpriced when it recorded none. A request that failed before the provider answered is stored with zero tokens and is not counted as a call. Forks and branches copy earlier calls into new files; each copy is counted once, including in session files from Pi 0.30.2 and older.
 
 ## Requirements
 

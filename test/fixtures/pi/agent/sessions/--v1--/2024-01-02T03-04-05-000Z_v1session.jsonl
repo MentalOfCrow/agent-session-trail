@@ -1,3 +1,0 @@
-{"type":"session","version":1,"id":"v1session","timestamp":"2024-01-02T03:04:05.000Z","cwd":"/work/old"}
-{"type":"message","timestamp":"2024-01-02T03:04:06.000Z","message":{"role":"user","content":"Hello.","timestamp":1704164646000}}
-{"type":"message","timestamp":"2024-01-02T03:04:07.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Hi!"}],"api":"openai-completions","provider":"openai","model":"gpt-4o","usage":{"input":3,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":5,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1704164647000}}

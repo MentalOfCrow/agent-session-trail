@@ -19,8 +19,8 @@ import { defined, obj, str, tryJson } from '../util.js';
  *   files sit directly in it, with no cwd folder. `FindOptions.piSessionDir`
  *   stands for a workspace-only `--session-dir` the files cannot reveal.
  * - A session created with `/fork`, `/clone` or `newSession({parentSession})`
- *   names its original file in the header's `parentSession`. That is a path,
- *   not a session id; the reader turns it into the id the other file's name
+ *   names its original file in the header's `parentSession` (`branchedFrom`
+ *   in version 1 files, Pi 0.30.2 and older). That is a path, not a session id; the reader turns it into the id the other file's name
  *   carries, so `Session.parentSessionId` agrees with discovery.
  *
  * Pi's session folders hold only transcripts, so any `.jsonl` in one is a
@@ -60,9 +60,13 @@ export function sessionIdFromName(name: string): string {
   return sep > 0 ? stem.slice(sep + 1) : stem;
 }
 
-/** The id named by a header's `parentSession` path. */
+/**
+ * The id named by a header's `parentSession` (or version 1 `branchedFrom`)
+ * path. Split on both separators: a file written on Windows names a
+ * backslash path, which `basename` on POSIX would keep whole.
+ */
 export function parentIdFromPath(path: string): string {
-  return sessionIdFromName(basename(path));
+  return sessionIdFromName(path.split(/[\\/]/).pop() ?? path);
 }
 
 export async function* findPi(options: FindOptions): AsyncGenerator<SessionRef> {
@@ -99,16 +103,20 @@ export const piClaims = (path: string): boolean => /\.pi[\\/]agent[\\/]sessions[
 
 /**
  * Pi's first line is a session header no other supported agent writes: a
- * `type` of `session`, a numeric `version` (1 to 3 today, and a future one
- * still Pi), an `id`, an ISO `timestamp` and a `cwd`. Codex writes
- * `session_meta`; Copilot writes a dotted event type with
- * a `data` object; Claude Code writes `user` or `assistant` records.
+ * `type` of `session`, an `id`, an ISO `timestamp` and a `cwd`, plus a
+ * numeric `version` from version 2 on (2 and 3 today, and a future one still
+ * Pi). Version 1 headers, written by Pi up to 0.30.2, have no `version` at all
+ * (session-manager.ts: `version?: number; // v1 sessions don't have this`), so
+ * a missing version is accepted and any other non-number is not. Codex writes
+ * `session_meta`; Copilot writes a dotted event type with a `data` object;
+ * Claude Code writes `user` or `assistant` records.
  */
 export function piSniff(head: string): boolean {
   const first = head.split('\n').find((line) => line.trim()) ?? '';
   const rec = obj(tryJson(first));
-  return !!rec && rec.type === 'session' && typeof rec.version === 'number' && Number.isFinite(rec.version) &&
-    typeof rec.id === 'string' && typeof rec.timestamp === 'string' && typeof rec.cwd === 'string';
+  if (!rec || rec.type !== 'session') return false;
+  const versionOk = rec.version === undefined || (typeof rec.version === 'number' && Number.isFinite(rec.version));
+  return versionOk && typeof rec.id === 'string' && typeof rec.timestamp === 'string' && typeof rec.cwd === 'string';
 }
 
 export const piFingerprint = fileFingerprint;

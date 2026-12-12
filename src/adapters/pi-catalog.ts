@@ -7,10 +7,20 @@
  * here is reported by `doctor` as drift.
  */
 
-/** SessionHeader: the first line, metadata only, not part of the entry tree. */
-export const HEADER_FIELDS: ReadonlySet<string> = new Set(['type', 'version', 'id', 'timestamp', 'cwd', 'parentSession']);
+/**
+ * SessionHeader: the first line, metadata only, not part of the entry tree.
+ * Version 1 headers (Pi up to 0.30.2) have no `version`, name the source file
+ * of a branch in `branchedFrom` (renamed `parentSession` in 0.31.0), and before
+ * 0.26.0 also carry the starting `provider`, `modelId` and `thinkingLevel`
+ * (tag v0.25.0, packages/coding-agent/src/core/session-manager.ts). Pi's v1 to
+ * v2 migration keeps these keys when it rewrites a file, so they stay known at
+ * every version.
+ */
+export const HEADER_FIELDS: ReadonlySet<string> = new Set([
+  'type', 'version', 'id', 'timestamp', 'cwd', 'parentSession', 'branchedFrom', 'provider', 'modelId', 'thinkingLevel',
+]);
 
-/** SessionEntryBase, on every entry after the header. Versions 1 and 2 can lack `id` and `parentId` after migration. */
+/** SessionEntryBase, on every entry after the header. Version 1 entries have no `id` or `parentId`. */
 export const ENTRY_BASE_FIELDS: ReadonlySet<string> = new Set(['type', 'id', 'parentId', 'timestamp']);
 
 const withBase = (...fields: string[]): ReadonlySet<string> => new Set([...ENTRY_BASE_FIELDS, ...fields]);
@@ -21,7 +31,8 @@ export const ENTRY_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
   model_change: withBase('provider', 'modelId'),
   thinking_level_change: withBase('thinkingLevel'),
   usage: withBase('kind', 'provider', 'model', 'usage', 'note'),
-  compaction: withBase('summary', 'firstKeptEntryId', 'tokensBefore', 'details', 'usage', 'fromHook', 'systemMessage'),
+  // `firstKeptEntryIndex` is the version 1 form of `firstKeptEntryId` (tag v0.30.2).
+  compaction: withBase('summary', 'firstKeptEntryId', 'firstKeptEntryIndex', 'tokensBefore', 'details', 'usage', 'fromHook', 'systemMessage'),
   context_edit: withBase('targetId', 'replacement'),
   branch_summary: withBase('fromId', 'summary', 'details', 'usage', 'fromHook'),
   custom: withBase('customType', 'data'),

@@ -24,35 +24,77 @@ import type { Adapter, RecordParser, RecordResult } from './types.js';
  * Pi (earendil-works/pi, read at 3d5c66a8c353f3806ce46e78ee0b9ff2153ea0e2,
  * docs/session-format.md and docs/message-types.md, writer in
  * coding-agent/src/core/session-manager.ts, types in ai/src/types.ts and
- * coding-agent/src/core/messages.ts).
+ * coding-agent/src/core/messages.ts; version 1 files from the writer at tags
+ * v0.25.0, v0.26.0 and v0.30.2, the last release that wrote them).
  *
  * One JSONL file per session. Line 1 is a SessionHeader (id, timestamp, cwd,
  * version and an optional parentSession path); the other lines are entries in
  * an append-only tree linked by id/parentId. Every line is streamed in file
- * order and memory is bounded by one record. Versions 1 to 3 are accepted:
- * v2 introduced the tree and v3 renamed a message's `hookMessage` role to
- * `custom`. Pi migrates older files on load, so hand-edited v1/v2 entries may
- * lack ids; a missing id simply leaves `recordId` and `dedupeKey` absent.
+ * order and memory is bounded by one record. Versions 1 to 3 are read:
+ * - Version 1 (Pi 0.30.2 and older) has no `version` in the header and no
+ *   `id`/`parentId` on entries; a branch names its source in `branchedFrom`,
+ *   a compaction points at `firstKeptEntryIndex`, and headers written before
+ *   0.26.0 also carry the starting `provider`, `modelId` and `thinkingLevel`.
+ *   `agentVersion` is "1" for such a file.
+ * - Version 2 introduced the tree and version 3 renamed a message's
+ *   `hookMessage` role to `custom`.
+ * - Pi migrates an older file when it opens it and rewrites it as version 3
+ *   (`migrateToCurrentVersion`, `_rewriteFile`): entries get fresh random ids,
+ *   the header gets `version: 3`, and `branchedFrom`, `provider`, `modelId`
+ *   and `thinkingLevel` stay in the header. Those keys are known at every
+ *   version for that reason.
  *
  * Usage, mapped to the shared rule: Pi's `input` excludes cache reads and
- * writes (`input + output + cacheRead + cacheWrite = totalTokens`), so it is
- * taken as written; `output` already includes `reasoning` and `imageOutput`,
- * which are subsets and are not added again; `cacheWrite1h` is the one-hour
- * subset of `cacheWrite`. `cost.total` is in US dollars (from the model price
- * table or, when `totalFromProvider` is set, the billed amount), and is set on
- * the event only when it is positive: a zero recorded cost means "not priced",
- * and `collectUsage` prices the call from its own table instead (stats.ts).
- * One usage event per assistant message with usage, per `usage` entry (an
- * extension or cache-warming operation), per compaction or branch summary
- * with usage, and per toolResult whose nested call used a model. The latter
- * three are kept as meta too so their `kind`, `firstKeptEntryId` and other
- * Pi-only fields remain visible.
+ * writes (`input + output + cacheRead + cacheWrite = totalTokens`; the
+ * providers subtract cache before storing, ai/src/providers
+ * openai-completions.ts, openai-responses-shared.ts, google-generative-ai.ts),
+ * so it is taken as written; `output` already includes `reasoning` and
+ * `imageOutput`, which are subsets and are not added again; `cacheWrite1h` is
+ * the one-hour subset of `cacheWrite`. `cost.total` is in US dollars (from the
+ * model price table or, when `totalFromProvider` is set, the billed amount),
+ * and is set on the event only when it is positive: a zero recorded cost means
+ * "not priced", and `collectUsage` prices the call from its own table instead
+ * (stats.ts). One usage event per assistant message with usage, per `usage`
+ * entry (an extension or cache-warming operation), per compaction or branch
+ * summary with usage, and per toolResult whose nested call used a model. The
+ * latter three are kept as meta too so their `kind`, `firstKeptEntryId` and
+ * other Pi-only fields remain visible.
  *
- * dedupeKey `pi:<entry id>`: an entry id is stable when Pi copies entries into
- * a fork, and a file's own entries each carry one. A toolResult's nested usage
- * uses `pi:<entry id>:tool` because its assistant message calls are separate
- * billed calls. Inference: this is what makes a copied call count once, since
- * Pi's writer gives a copied entry the same id it had in the source file.
+ * A usage object whose four counts and `cost.total` are all zero gives no
+ * usage event: pi-ai writes exactly that on a request that failed or was
+ * aborted before the provider answered (ai/src/api/lazy.ts
+ * `createSetupErrorMessage`), and Pi's own compaction skips such messages as
+ * holding no usage (compaction.ts `getAssistantUsage`). The failure itself
+ * stays visible as an `agent_error`.
+ *
+ * Models: an assistant message's model is `responseModel` when present (the
+ * concrete model the provider reported, ai/src/types.ts), else `model`, the
+ * same order Pi's own cost breakdown uses (usage-totals.ts). A `usage` entry
+ * names its own model. Usage on a toolResult, compaction or branch summary
+ * has no model: Pi files all three under "Tools/summaries" without one
+ * (usage-totals.ts), since a tool, an extension or a summarisation request
+ * can each route to any model. `stats` uses Pi's recorded dollars for them and
+ * lists them as unpriced when Pi recorded none.
+ *
+ * dedupeKey, from what a copy keeps rather than from the entry id. Entry ids
+ * are 8 hex characters checked for collisions within one file only
+ * (session-manager.ts `generateId`), so across a whole history two unrelated
+ * calls can share one; and a version 1 file gets fresh random ids each time
+ * Pi migrates it, so a branch and its source, migrated separately, hold the
+ * same copied call under different ids. What every copy keeps is the message
+ * object: v3 forks and clones write entries unchanged (`{...entry, parentId}`
+ * in `createBranchedSession`, `forkFrom`), version 1 branches since 0.26.0
+ * copy entries as they are, and the branches of 0.25.0 and older wrote each
+ * copied message in a new entry with a new entry timestamp but the same
+ * message. So:
+ * - assistant message: `pi:<message.timestamp>:<provider>/<model>:<responseId>:<counts>`
+ * - toolResult usage: `pi:tool:<message.timestamp>:<toolCallId>:<counts>`
+ * - `usage` entry: `pi:usage:<entry timestamp>:<kind>:<provider>/<model>:<counts>`
+ * - compaction and branch summary: `pi:<type>:<entry timestamp>:<counts>`
+ * where `<counts>` is input, output, cacheRead and cacheWrite. A message
+ * without its own millisecond timestamp falls back to the entry timestamp, and
+ * a record with neither gets no key. Inference: two different calls with the
+ * same start millisecond, model and four counts do not occur.
  *
  * Inferences, marked where the source does not say what this reader does:
  * - A `system` message holds the prompt and tool declarations; only its text
@@ -67,15 +109,14 @@ import type { Adapter, RecordParser, RecordResult } from './types.js';
  *   raw command and output are kept as meta instead of being passed off as a
  *   typed user prompt. `branchSummary` and `compactionSummary` message roles
  *   are generated from their entries and are kept as meta.
- * - `model_change` sets the model for later turns; the model string in
- *   `session_info` is the `modelId` as Pi names it, while assistant messages
- *   keep the physical `model` they answer with (`responseModel` when present).
+ * - `model_change` (and a version 1 header's `modelId`) sets the model for
+ *   later turns; the model string in `session_info` is the `modelId` as Pi
+ *   names it, while assistant messages keep the model they answered with.
  *   Inference: `provider/modelId` would not match either spelling.
- * - A header `parentSession` path names another session file. Inference: its
- *   file stem after the timestamp is the id other adapters use, so it is
- *   reported as `parentSessionId` rather than the raw path.
- * - Tool result usage is Pi's nested model work: it contributes to session
- *   token and cost totals but is not the main call's usage, hence its own key.
+ * - A header `parentSession` or `branchedFrom` path names another session
+ *   file. Inference: its file stem after the timestamp is the id other
+ *   adapters use, so it is reported as `parentSessionId` rather than the raw
+ *   path.
  * - Images are kept as attachment references with their MIME type; inline
  *   base64 bytes are never copied into events.
  * - `parentId`, `sections`, `details`, `parameters`, `diagnostics` and
@@ -118,18 +159,21 @@ class PiParser implements RecordParser {
     const base: Base = defined({ line, timestamp: str(rec.timestamp), recordId: str(rec.id) });
     if (type === 'session') {
       const unknownFields = unknownKeys(rec, HEADER_FIELDS);
-      checkTypes(rec, ['id', 'timestamp', 'cwd'], isStr, '', unknownFields);
+      checkTypes(rec, ['id', 'timestamp', 'cwd', 'parentSession', 'branchedFrom', 'provider', 'modelId', 'thinkingLevel'], isStr, '', unknownFields);
       checkTypes(rec, ['version'], isNum, '', unknownFields);
-      const version = num(rec.version);
+      // Version 1 headers have no version field at all (see the header comment).
+      const version = num(rec.version) ?? (rec.version === undefined ? 1 : undefined);
       if (version !== undefined) this.agentVersion = String(version);
-      const changed: { sessionId?: string; cwd?: string; agentVersion?: string; parentSessionId?: string } = {};
+      const changed: { sessionId?: string; cwd?: string; agentVersion?: string; parentSessionId?: string; model?: string } = {};
       const id = str(rec.id);
       const cwd = str(rec.cwd);
-      const parent = str(rec.parentSession);
+      const parent = str(rec.parentSession) || str(rec.branchedFrom);
+      const model = str(rec.modelId);
       if (id) changed.sessionId = this.sessionId = id;
       if (cwd) changed.cwd = this.cwd = cwd;
       if (this.agentVersion && this.agentVersion !== this.versionSent) changed.agentVersion = this.versionSent = this.agentVersion;
       if (parent) changed.parentSessionId = this.parentSessionId = parentIdFromPath(parent);
+      if (model) changed.model = this.model = model;
       return { events: [defined({ kind: 'session_info' as const, ...base, ...changed })], type, status: 'mapped', unknownFields };
     }
     const known = ENTRY_FIELDS[type];
@@ -175,17 +219,20 @@ class PiParser implements RecordParser {
         break;
       case 'usage': {
         checkTypes(rec, ['kind', 'provider', 'model'], isStr, '', unknownFields);
+        const model = str(rec.model) ?? this.model;
+        const provider = str(rec.provider);
         mapped = this.emitUsage(rec.usage, 'usage.', base, events, unknownFields, {
-          model: str(rec.model) ?? this.model,
-          provider: str(rec.provider),
-          dedupeKey: base.recordId ? `pi:${base.recordId}` : undefined,
+          model,
+          provider,
+          // Only the record's own fields: the session's current model is context a copy may not share.
+          key: base.timestamp !== undefined ? `pi:usage:${base.timestamp}:${str(rec.kind) ?? ''}:${provider ?? ''}/${str(rec.model) ?? ''}` : undefined,
         });
         events.push(meta());
         break;
       }
       case 'compaction': {
         checkTypes(rec, ['summary', 'firstKeptEntryId'], isStr, '', unknownFields);
-        checkTypes(rec, ['tokensBefore'], isNum, '', unknownFields);
+        checkTypes(rec, ['tokensBefore', 'firstKeptEntryIndex'], isNum, '', unknownFields);
         if ('fromHook' in rec && typeof rec.fromHook !== 'boolean') unknownFields.push('fromHook:type');
         const system = obj(rec.systemMessage);
         if (system) {
@@ -200,8 +247,7 @@ class PiParser implements RecordParser {
         }));
         mapped = true;
         if (this.emitUsage(rec.usage, 'usage.', base, events, unknownFields, {
-          model: this.model,
-          dedupeKey: base.recordId ? `pi:${base.recordId}` : undefined,
+          key: base.timestamp !== undefined ? `pi:compaction:${base.timestamp}` : undefined,
         })) mapped = true;
         events.push(meta());
         break;
@@ -210,8 +256,7 @@ class PiParser implements RecordParser {
         checkTypes(rec, ['fromId', 'summary'], isStr, '', unknownFields);
         if ('fromHook' in rec && typeof rec.fromHook !== 'boolean') unknownFields.push('fromHook:type');
         if (this.emitUsage(rec.usage, 'usage.', base, events, unknownFields, {
-          model: this.model,
-          dedupeKey: base.recordId ? `pi:${base.recordId}` : undefined,
+          key: base.timestamp !== undefined ? `pi:branch_summary:${base.timestamp}` : undefined,
         })) mapped = true;
         events.push(meta());
         break;
@@ -279,6 +324,9 @@ class PiParser implements RecordParser {
     const attachments = this.images(blocks);
     const messageId = str(m.responseId) ?? base.recordId;
     const text = texts.join('\n');
+    // The message's own start time survives every kind of copy (see the header
+    // comment); the entry timestamp is the fallback for a message without one.
+    const when = num(m.timestamp) ?? base.timestamp;
     switch (role) {
       case 'system':
         events.push(defined({ kind: 'message' as const, ...base, role: 'system' as const, text, injected: true, attachments }));
@@ -289,7 +337,8 @@ class PiParser implements RecordParser {
         events.push(defined({ kind: 'message' as const, ...base, role: 'user' as const, text, attachments }));
         return true;
       case 'assistant': {
-        const model = str(m.model) ?? this.model;
+        const model = str(m.responseModel) || str(m.model) || this.model;
+        const provider = str(m.provider);
         for (const b of thoughts) {
           events.push(defined({
             kind: 'reasoning' as const,
@@ -320,8 +369,8 @@ class PiParser implements RecordParser {
         else if (m.deferred !== undefined) unknownFields.push(prefix + 'deferred:type');
         this.emitUsage(m.usage, prefix + 'usage.', base, events, unknownFields, {
           model,
-          provider: str(m.provider),
-          dedupeKey: base.recordId ? `pi:${base.recordId}` : undefined,
+          provider,
+          key: when !== undefined ? `pi:${when}:${provider ?? ''}/${str(m.responseModel) || str(m.model) || ''}:${str(m.responseId) ?? ''}` : undefined,
         });
         const stop = str(m.stopReason);
         const error = str(m.errorMessage);
@@ -353,8 +402,7 @@ class PiParser implements RecordParser {
           details: m.details,
         }));
         this.emitUsage(m.usage, prefix + 'usage.', base, events, unknownFields, {
-          model: this.model,
-          dedupeKey: base.recordId ? `pi:${base.recordId}:tool` : undefined,
+          key: when !== undefined ? `pi:tool:${when}:${str(m.toolCallId) ?? ''}` : undefined,
         });
         return true;
       }
@@ -370,8 +418,12 @@ class PiParser implements RecordParser {
     }
   }
 
-  /** One billed call. Reports unknown fields and a changed field type as drift. */
-  private emitUsage(v: unknown, prefix: string, base: Base, events: SessionEvent[], unknownFields: string[], info: { model?: string | undefined; provider?: string | undefined; dedupeKey?: string | undefined }): boolean {
+  /**
+   * One billed call. Reports unknown fields and a changed field type as drift.
+   * `info.key` is the dedupe key without its counts, which are appended here.
+   * Returns false, with no event, for a call with all counts and cost zero.
+   */
+  private emitUsage(v: unknown, prefix: string, base: Base, events: SessionEvent[], unknownFields: string[], info: { model?: string | undefined; provider?: string | undefined; key?: string | undefined }): boolean {
     const u = obj(v);
     if (!u) {
       if (v !== undefined && v !== null) unknownFields.push(prefix.slice(0, -1) + ':type');
@@ -394,6 +446,9 @@ class PiParser implements RecordParser {
       cacheWrite1h: num(u.cacheWrite1h),
     });
     const dollars = num(cost?.total);
+    // A request that failed before the provider answered: no tokens, no cost, no call.
+    if (!usage.input && !usage.output && !usage.cacheRead && !usage.cacheWrite && !dollars) return false;
+    const counts = `${usage.input}:${usage.output}:${usage.cacheRead}:${usage.cacheWrite}`;
     events.push(defined({
       kind: 'usage' as const,
       ...base,
@@ -401,7 +456,7 @@ class PiParser implements RecordParser {
       provider: info.provider,
       usage,
       cost: dollars !== undefined && dollars > 0 ? dollars : undefined,
-      dedupeKey: info.dedupeKey,
+      dedupeKey: info.key !== undefined ? `${info.key}:${counts}` : undefined,
     }));
     return true;
   }
@@ -433,8 +488,10 @@ class PiParser implements RecordParser {
     return out;
   }
 
-  private images(blocks: Block[]): Attachment[] {
-    return blocks.filter((b) => b.type === 'image').map((b) => defined({ type: 'image' as const, mediaType: str(b.raw.mimeType) }));
+  /** Image references, or undefined when there are none (as every other adapter does: no empty list). */
+  private images(blocks: Block[]): Attachment[] | undefined {
+    const list = blocks.filter((b) => b.type === 'image').map((b) => defined({ type: 'image' as const, mediaType: str(b.raw.mimeType) }));
+    return list.length ? list : undefined;
   }
 
   private tools(v: unknown, prefix: string, unknownFields: string[], known: ReadonlySet<string>): void {

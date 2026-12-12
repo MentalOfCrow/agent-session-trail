@@ -55,3 +55,4 @@ The agents' own sources and types:
 - Goose (aaif-goose/goose, Apache-2.0).
 - Kimi Code (MoonshotAI/kimi-code, MIT), read at commit 2dc6a9a97b56cc8480983f56154c56acbebe886c: the wire record manifest, the official wire reader, the session layout and the usage writer.
 - Kimi CLI (MoonshotAI/kimi-cli, Apache-2.0), read at commit 9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82: the wire message types, the kosong message and usage models, and the session layout.
+- Pi (earendil-works/pi, MIT), read at commit 3d5c66a8c353f3806ce46e78ee0b9ff2153ea0e2 and at the tags v0.25.0, v0.26.0 and v0.30.2: the session format documentation, the session writer and its version migrations, the message and usage types, and the usage breakdown.
