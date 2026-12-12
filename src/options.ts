@@ -94,6 +94,15 @@ export interface FindOptions {
   openhandsConversationsDir?: string;
   /** OpenHands persistence folder (holding `conversations/`). Default: OPENHANDS_PERSISTENCE_DIR, else `~/.openhands`. */
   openhandsPersistenceDir?: string;
+  /** Mistral Vibe home (holding `config.toml` and `logs/session/`). Default: VIBE_HOME, else `~/.vibe`. */
+  vibeHome?: string;
+  /**
+   * Mistral Vibe's session folder (`session_logging.save_dir`), holding 2.x
+   * session folders and the Unified store `unified/`. Default: VIBE_SESSION_LOGGING__SAVE_DIR,
+   * VIBE_SESSION_LOGGING or `[session_logging] save_dir` in `<vibeHome>/config.toml`,
+   * plus `<vibeHome>/logs/session`. When set, only this folder is read.
+   */
+  vibeSessionDir?: string;
   /** Include archived sessions (Codex `archived_sessions/`). Default true. */
   includeArchived?: boolean;
   /** Include subagent transcripts. Default true. */

@@ -1,0 +1,3 @@
+{"role":"user","content":"Summary of the conversation so far: the helpers module was renamed.","message_id":"m-summary-1"}
+{"role":"user","content":"Now update the imports","message_id":"m-user-2"}
+{"role":"assistant","content":"Updated.","message_id":"m-assistant-2"}

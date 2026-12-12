@@ -1,0 +1,14 @@
+{
+  "session_id": "66666666-6666-4666-8666-666666666666",
+  "parent_session_id": null,
+  "start_time": "2026-11-26T10:00:00+00:00",
+  "end_time": "2026-11-26T10:02:00+00:00",
+  "git_commit": null,
+  "git_branch": null,
+  "environment": {
+    "working_directory": "/work/log-demo"
+  },
+  "username": "demo",
+  "title": "Explain the log layout",
+  "title_source": "manual"
+}

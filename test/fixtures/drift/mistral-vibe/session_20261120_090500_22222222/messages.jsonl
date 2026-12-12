@@ -1,0 +1,4 @@
+{"role":"system","content":"Follow the example instructions.","future_flag":true}
+{"role":"future_role","content":"Unrecognized but not lost."}
+{"role":"user","content":
+{"role":"user","content":"Resume testing.","injected":true}

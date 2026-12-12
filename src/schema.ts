@@ -25,8 +25,9 @@ export type AgentId =
   | 'kimi-code'
   | 'crush'
   | 'pi'
-  | 'openhands';
-export const AGENTS: readonly AgentId[] = ['claude-code', 'codex', 'gemini-cli', 'qwen-code', 'opencode', 'kilo', 'cline', 'roo-code', 'copilot-cli', 'continue', 'goose', 'cursor', 'kimi-code', 'crush', 'pi', 'openhands'];
+  | 'openhands'
+  | 'mistral-vibe';
+export const AGENTS: readonly AgentId[] = ['claude-code', 'codex', 'gemini-cli', 'qwen-code', 'opencode', 'kilo', 'cline', 'roo-code', 'copilot-cli', 'continue', 'goose', 'cursor', 'kimi-code', 'crush', 'pi', 'openhands', 'mistral-vibe'];
 
 /**
  * A session file found on disk, before it is parsed. Cheap to produce:
