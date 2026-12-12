@@ -48,7 +48,9 @@ import type { Adapter, RecordParser, RecordResult } from './types.js';
  * writes (`input + output + cacheRead + cacheWrite = totalTokens`; the
  * providers subtract cache before storing, ai/src/providers
  * openai-completions.ts, openai-responses-shared.ts, google-generative-ai.ts),
- * so it is taken as written; `output` already includes `reasoning` and
+ * so it is taken as written, except on messages older pi-ai builds wrote for
+ * the Google, Vertex and OpenAI APIs, where `input` still held cache reads and
+ * they are subtracted (`CACHE_IN_INPUT_UNTIL` below); `output` already includes `reasoning` and
  * `imageOutput`, which are subsets and are not added again; `cacheWrite1h` is
  * the one-hour subset of `cacheWrite`. `cost.total` is in US dollars (from the
  * model price table or, when `totalFromProvider` is set, the billed amount),
@@ -159,7 +161,7 @@ class PiParser implements RecordParser {
     const base: Base = defined({ line, timestamp: str(rec.timestamp), recordId: str(rec.id) });
     if (type === 'session') {
       const unknownFields = unknownKeys(rec, HEADER_FIELDS);
-      checkTypes(rec, ['id', 'timestamp', 'cwd', 'parentSession', 'branchedFrom', 'provider', 'modelId', 'thinkingLevel'], isStr, '', unknownFields);
+      checkTypes(rec, ['id', 'timestamp', 'cwd', 'parentSession', 'branchedFrom', 'provider', 'modelId', 'model', 'thinkingLevel'], isStr, '', unknownFields);
       checkTypes(rec, ['version'], isNum, '', unknownFields);
       // Version 1 headers have no version field at all (see the header comment).
       const version = num(rec.version) ?? (rec.version === undefined ? 1 : undefined);
@@ -168,7 +170,7 @@ class PiParser implements RecordParser {
       const id = str(rec.id);
       const cwd = str(rec.cwd);
       const parent = str(rec.parentSession) || str(rec.branchedFrom);
-      const model = str(rec.modelId);
+      const model = str(rec.modelId) ?? modelFromLegacy(rec.model);
       if (id) changed.sessionId = this.sessionId = id;
       if (cwd) changed.cwd = this.cwd = cwd;
       if (this.agentVersion && this.agentVersion !== this.versionSent) changed.agentVersion = this.versionSent = this.agentVersion;
@@ -203,8 +205,8 @@ class PiParser implements RecordParser {
         break;
       }
       case 'model_change': {
-        checkTypes(rec, ['provider', 'modelId'], isStr, '', unknownFields);
-        const model = str(rec.modelId);
+        checkTypes(rec, ['provider', 'modelId', 'model'], isStr, '', unknownFields);
+        const model = str(rec.modelId) ?? modelFromLegacy(rec.model);
         if (model && model !== this.model) {
           this.model = model;
           events.push({ kind: 'session_info', ...base, model });
@@ -332,6 +334,8 @@ class PiParser implements RecordParser {
         events.push(defined({ kind: 'message' as const, ...base, role: 'system' as const, text, injected: true, attachments }));
         this.tools(m.toolsAdded, prefix + 'toolsAdded.', unknownFields, TOOL_FIELDS);
         this.tools(m.toolsRemoved, prefix + 'toolsRemoved.', unknownFields, TOOL_REFERENCE_FIELDS);
+        // The sections and tool declarations have no shared field: keep the whole record.
+        events.push(meta());
         return true;
       case 'user':
         events.push(defined({ kind: 'message' as const, ...base, role: 'user' as const, text, attachments }));
@@ -370,6 +374,7 @@ class PiParser implements RecordParser {
         this.emitUsage(m.usage, prefix + 'usage.', base, events, unknownFields, {
           model,
           provider,
+          cacheInInput: cacheInInput(str(m.api), when),
           key: when !== undefined ? `pi:${when}:${provider ?? ''}/${str(m.responseModel) || str(m.model) || ''}:${str(m.responseId) ?? ''}` : undefined,
         });
         const stop = str(m.stopReason);
@@ -423,7 +428,7 @@ class PiParser implements RecordParser {
    * `info.key` is the dedupe key without its counts, which are appended here.
    * Returns false, with no event, for a call with all counts and cost zero.
    */
-  private emitUsage(v: unknown, prefix: string, base: Base, events: SessionEvent[], unknownFields: string[], info: { model?: string | undefined; provider?: string | undefined; key?: string | undefined }): boolean {
+  private emitUsage(v: unknown, prefix: string, base: Base, events: SessionEvent[], unknownFields: string[], info: { model?: string | undefined; provider?: string | undefined; key?: string | undefined; cacheInInput?: boolean }): boolean {
     const u = obj(v);
     if (!u) {
       if (v !== undefined && v !== null) unknownFields.push(prefix.slice(0, -1) + ':type');
@@ -437,8 +442,11 @@ class PiParser implements RecordParser {
       checkTypes(cost, ['input', 'output', 'cacheRead', 'cacheWrite', 'total'], isNum, prefix + 'cost.', unknownFields);
       if ('totalFromProvider' in cost && typeof cost.totalFromProvider !== 'boolean') unknownFields.push(prefix + 'cost.totalFromProvider:type');
     } else if (u.cost !== undefined && u.cost !== null) unknownFields.push(prefix + 'cost:type');
+    const rawInput = num(u.input) ?? 0;
+    const rawCacheRead = num(u.cacheRead) ?? 0;
     const usage: TokenUsage = defined({
-      input: num(u.input) ?? 0,
+      // Older pi-ai builds stored the whole prompt as `input` (see cacheInInput).
+      input: info.cacheInInput && rawInput >= rawCacheRead ? rawInput - rawCacheRead : rawInput,
       output: num(u.output) ?? 0,
       cacheRead: num(u.cacheRead) ?? 0,
       cacheWrite: num(u.cacheWrite) ?? 0,
@@ -512,4 +520,46 @@ class PiParser implements RecordParser {
   private syntheticId(): string {
     return `pi-synthetic-${++this.synthetic}`;
   }
+}
+
+/**
+ * The model name from the `"provider/id"` string that Pi 0.6.2 to 0.7.6 wrote
+ * as `model` in the header and in `model_change`, before `provider` and
+ * `modelId` existed. The id is everything after the first slash, which keeps
+ * ids that contain slashes themselves (OpenRouter's `vendor/model`).
+ */
+function modelFromLegacy(v: unknown): string | undefined {
+  const s = str(v);
+  if (!s) return undefined;
+  const slash = s.indexOf('/');
+  return slash > 0 ? s.slice(slash + 1) || undefined : s;
+}
+
+/**
+ * Releases after which pi-ai subtracts cache reads from `input`, per message
+ * `api`. Before them `input` was the provider's whole prompt count and
+ * `cacheRead` was its cached part, so the cached tokens were in both:
+ * - Google and Vertex: `input: promptTokenCount` until pi-ai 0.63.0, published
+ *   2026-03-27T01:30Z (upstream 6d744f02ef, "subtract cached tokens from input
+ *   in Google and Vertex"; published 0.62.0 dist/providers/google.js).
+ * - OpenAI chat completions and responses: `input: prompt_tokens` and
+ *   `input: input_tokens` until pi-ai 0.12.7, published 2025-12-04T02:11Z
+ *   (upstream 989af79752).
+ * Inference: the cut is the publish time of the fixing release, compared with
+ * the message's own time; a user who upgraded later is read with the old rule
+ * until the upgrade, which can only under-subtract, never subtract twice,
+ * because the subtraction also requires `input >= cacheRead`.
+ */
+const CACHE_IN_INPUT_UNTIL: Readonly<Record<string, number>> = {
+  'google-generative-ai': Date.parse('2026-03-27T01:30:00Z'),
+  'google-vertex': Date.parse('2026-03-27T01:30:00Z'),
+  'openai-completions': Date.parse('2025-12-04T02:11:00Z'),
+  'openai-responses': Date.parse('2025-12-04T02:11:00Z'),
+};
+
+function cacheInInput(api: string | undefined, when: number | string | undefined): boolean {
+  const until = api !== undefined ? CACHE_IN_INPUT_UNTIL[api] : undefined;
+  if (until === undefined || when === undefined) return false;
+  const t = typeof when === 'number' ? when : Date.parse(when);
+  return Number.isFinite(t) && t < until;
 }

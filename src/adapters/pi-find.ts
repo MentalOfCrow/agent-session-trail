@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { envValue, fileFingerprint, homeOf, list, makeRef, refAt } from '../fsutil.js';
 import type { FindOptions } from '../options.js';
@@ -70,24 +70,29 @@ export function parentIdFromPath(path: string): string {
 }
 
 export async function* findPi(options: FindOptions): AsyncGenerator<SessionRef> {
+  // Pi does not move existing files when a custom session folder is set, so
+  // the history written before it stays under `sessions/`: read both, each
+  // file once (the custom folder may itself sit inside `sessions/`).
+  const seen = new Set<string>();
   const custom = await piCustomSessionDir(options);
-  if (custom) {
-    yield* transcripts(custom, undefined, options);
-    return;
-  }
+  if (custom) yield* transcripts(custom, undefined, options, seen);
   const sessions = join(piDir(options), 'sessions');
   const root = await list(sessions);
   // Pi folders sessions by cwd; tolerate a file placed directly in `sessions/` as well.
-  if (root.some((e) => e.file && e.name.endsWith('.jsonl'))) yield* transcripts(sessions, undefined, options);
+  if (root.some((e) => e.file && e.name.endsWith('.jsonl'))) yield* transcripts(sessions, undefined, options, seen);
   for (const e of root) {
-    if (e.dir) yield* transcripts(join(sessions, e.name), e.name, options);
+    if (e.dir) yield* transcripts(join(sessions, e.name), e.name, options, seen);
   }
 }
 
-async function* transcripts(dir: string, project: string | undefined, options: FindOptions): AsyncGenerator<SessionRef> {
+async function* transcripts(dir: string, project: string | undefined, options: FindOptions, seen: Set<string>): AsyncGenerator<SessionRef> {
   for (const e of await list(dir)) {
     if (!e.file || !e.name.endsWith('.jsonl')) continue;
-    const ref = await makeRef('pi', join(dir, e.name), sessionIdFromName(e.name), defined({ project }), options.modifiedSince);
+    const file = join(dir, e.name);
+    const key = await realpath(file).catch(() => resolve(file));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ref = await makeRef('pi', file, sessionIdFromName(e.name), defined({ project }), options.modifiedSince);
     if (ref) yield ref;
   }
 }

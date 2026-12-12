@@ -88,7 +88,7 @@ test('pi: every record type, message roles and content blocks map without drift'
   // Meta keeps the Pi-only fields of the records that also normalise into events.
   const metas = ofKind(events, 'meta');
   assert.deepEqual(metas.map((m) => m.type).sort(), [
-    'branch_summary', 'compaction', 'context_edit', 'custom', 'label', 'message',
+    'branch_summary', 'compaction', 'context_edit', 'custom', 'label', 'message', 'message',
     'model_change', 'session_info', 'thinking_level_change', 'usage',
   ]);
   assert.equal((metas.find((m) => m.type === 'model_change')!.raw as { modelId: string }).modelId, 'gpt-4o');
@@ -297,4 +297,49 @@ test('pi: invalid lines and malformed records become unknown events, never a thr
   const { events, reports } = await collect(f, { agent: 'pi' });
   assert.deepEqual(reports.map((r) => r.status), ['mapped', 'unknown', 'unknown', 'invalid', 'invalid']);
   assert.deepEqual(ofKind(events, 'unknown').map((e) => e.reason), ['malformed_record', 'unknown_content_type', 'not_an_object', 'invalid_json']);
+});
+
+test('pi: older pi-ai cache rule, legacy model strings, kept user attachments, addedToolNames and system meta', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-session-trail-pi-old-'));
+  const file = join(dir, '2025-11-12T10-00-00-000Z_88888888-8888-4888-8888-888888888888.jsonl');
+  const usage = { input: 10000, output: 100, cacheRead: 9000, cacheWrite: 0, totalTokens: 19100, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+  const assistant = (id: string, api: string, model: string, iso: string) => JSON.stringify({
+    type: 'message', id, parentId: null, timestamp: iso,
+    message: { role: 'assistant', content: [{ type: 'text', text: 'ok' }], api, provider: 'p', model, usage, stopReason: 'stop', timestamp: Date.parse(iso) },
+  });
+  const lines = [
+    JSON.stringify({ type: 'session', id: '88888888-8888-4888-8888-888888888888', timestamp: '2025-11-12T10:00:00.000Z', cwd: '/work/old', model: 'openrouter/vendor/model-a' }),
+    JSON.stringify({ type: 'message', id: 'b1', parentId: null, timestamp: '2025-11-12T10:00:01.000Z', message: { role: 'system', content: 'Be brief.', sections: { preamble: 'x' }, toolsAdded: [{ name: 'read', description: 'Read', parameters: {} }], timestamp: 1762941601000 } }),
+    JSON.stringify({ type: 'message', id: 'b2', parentId: 'b1', timestamp: '2025-11-12T10:00:02.000Z', message: { role: 'user', content: 'see file', attachments: [{ id: 'f', type: 'image', fileName: 'a.png', mimeType: 'image/png', size: 5, content: 'aGVsbG8=' }], timestamp: 1762941602000 } }),
+    JSON.stringify({ type: 'model_change', id: 'b3', parentId: 'b2', timestamp: '2025-11-12T10:00:03.000Z', model: 'openai/gpt-4o' }),
+    assistant('c1', 'openai-completions', 'gpt-4o', '2025-11-12T10:00:04.000Z'),
+    assistant('c2', 'openai-responses', 'gpt-4o', '2025-12-05T10:00:00.000Z'),
+    assistant('c3', 'google-generative-ai', 'gemini-2.5-pro', '2026-02-01T10:00:00.000Z'),
+    assistant('c4', 'google-vertex', 'gemini-2.5-pro', '2026-04-01T10:00:00.000Z'),
+    assistant('c5', 'anthropic-messages', 'claude-sonnet-4-5', '2025-11-12T10:00:05.000Z'),
+    JSON.stringify({ type: 'message', id: 'c6', parentId: 'c5', timestamp: '2026-11-20T10:00:00.000Z', message: { role: 'toolResult', toolCallId: 'x', toolName: 'ext', content: [], addedToolNames: ['extra'], isError: false, timestamp: 1795000000000 } }),
+  ];
+  writeFileSync(file, lines.join('\n') + '\n');
+  const { events } = await collect(await pi.refFor(file));
+  // Before each fixing release the cached tokens were inside `input`; after it they are not.
+  assert.deepEqual(ofKind(events, 'usage').map((u) => u.usage.input), [1000, 10000, 1000, 10000, 10000]);
+  assert.deepEqual(ofKind(events, 'usage').map((u) => u.usage.cacheRead), [9000, 9000, 9000, 9000, 9000]);
+  const infos = ofKind(events, 'session_info').filter((e) => e.model !== undefined).map((e) => e.model);
+  assert.deepEqual(infos, ['vendor/model-a', 'gpt-4o']);
+  const system = events.findIndex((e) => e.kind === 'message' && e.role === 'system');
+  assert.equal(events[system + 1]!.kind, 'meta');
+  assert.ok(!ofKind(events, 'message').some((m) => JSON.stringify(m).includes('aGVsbG8=')));
+  const report = await runDoctor({ files: [file] });
+  assert.equal(report.clean, true, JSON.stringify(report.agents[0]?.versions));
+});
+
+test('pi: a custom session folder adds to the default folders, each file once', async () => {
+  const both: SessionRef[] = [];
+  for await (const r of findSessions({ agents: ['pi'], piDir: AGENT_DIR, piSessionDir: CUSTOM, home: NO_HOME, env: {} })) both.push(r);
+  assert.equal(both.length, 7);
+  assert.ok(both.some((r) => r.id === '33333333-3333-4333-8333-333333333333'));
+  const inside: SessionRef[] = [];
+  for await (const r of findSessions({ agents: ['pi'], piDir: AGENT_DIR, piSessionDir: SESSIONS + '/--work-demo--', home: NO_HOME, env: {} })) inside.push(r);
+  assert.equal(inside.length, 6);
+  assert.equal(new Set(inside.map((r) => r.file)).size, 6);
 });

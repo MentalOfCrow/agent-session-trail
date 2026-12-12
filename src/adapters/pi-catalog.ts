@@ -17,7 +17,7 @@
  * every version.
  */
 export const HEADER_FIELDS: ReadonlySet<string> = new Set([
-  'type', 'version', 'id', 'timestamp', 'cwd', 'parentSession', 'branchedFrom', 'provider', 'modelId', 'thinkingLevel',
+  'type', 'version', 'id', 'timestamp', 'cwd', 'parentSession', 'branchedFrom', 'provider', 'modelId', 'model', 'thinkingLevel',
 ]);
 
 /** SessionEntryBase, on every entry after the header. Version 1 entries have no `id` or `parentId`. */
@@ -28,7 +28,8 @@ const withBase = (...fields: string[]): ReadonlySet<string> => new Set([...ENTRY
 export const ENTRY_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
   session: HEADER_FIELDS,
   message: withBase('message'),
-  model_change: withBase('provider', 'modelId'),
+  // `model` ("provider/id") is what Pi 0.6.2 to 0.7.6 wrote before `provider` and `modelId`.
+  model_change: withBase('provider', 'modelId', 'model'),
   thinking_level_change: withBase('thinkingLevel'),
   usage: withBase('kind', 'provider', 'model', 'usage', 'note'),
   // `firstKeptEntryIndex` is the version 1 form of `firstKeptEntryId` (tag v0.30.2).
@@ -46,7 +47,8 @@ export const ENTRY_TYPES: ReadonlySet<string> = new Set(Object.keys(ENTRY_FIELDS
 /** AgentMessage roles. `hookMessage` is the v1/v2 name of v3's `custom` role. */
 export const MESSAGE_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
   system: new Set(['role', 'content', 'sections', 'toolsAdded', 'toolsRemoved', 'timestamp']),
-  user: new Set(['role', 'content', 'timestamp']),
+  // `attachments` (Pi 0.30.2 and older, kept by migration) holds base64 file data and is not copied.
+  user: new Set(['role', 'content', 'attachments', 'timestamp']),
   assistant: new Set([
     'role', 'content', 'api', 'provider', 'model', 'responseModel', 'responseId',
     'providerThinkingLevel', 'thinkingLevel', 'diagnostics', 'usage', 'stopReason',
@@ -54,7 +56,7 @@ export const MESSAGE_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   toolResult: new Set([
     'role', 'toolCallId', 'toolName', 'content', 'details', 'usage', 'nestedCalls',
-    'isError', 'timestamp', 'durationMs',
+    'addedToolNames', 'isError', 'timestamp', 'durationMs',
   ]),
   bashExecution: new Set([
     'role', 'command', 'output', 'exitCode', 'cancelled', 'truncated', 'fullOutputPath',
