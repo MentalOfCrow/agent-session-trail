@@ -25,8 +25,9 @@ Each agent's sessions are read from its default folder or the variable the
 agent itself honours (CLAUDE_CONFIG_DIR, CODEX_HOME, GEMINI_CLI_HOME,
 QWEN_HOME, XDG_DATA_HOME and OPENCODE_DB or KILO_DB, CLINE_DIR, COPILOT_HOME,
 CONTINUE_GLOBAL_DIR, GOOSE_PATH_ROOT, KIMI_CODE_HOME, KIMI_SHARE_DIR,
-CRUSH_GLOBAL_DATA and CRUSH_DATA_DIR; Cursor:
-its user folder under XDG_CONFIG_HOME or APPDATA, and ~/.cursor). Task folders of Cline, Roo Code and
+CRUSH_GLOBAL_DATA, CRUSH_DATA_DIR, PI_CODING_AGENT_DIR and
+PI_CODING_AGENT_SESSION_DIR; Cursor: its user folder under XDG_CONFIG_HOME or
+APPDATA, and ~/.cursor). Task folders of Cline, Roo Code and
 the legacy Kilo Code extension are read from every VS Code-family editor's
 storage and from a storage folder set in its user settings. History is never
 changed; the only file of its own written is the stats cache

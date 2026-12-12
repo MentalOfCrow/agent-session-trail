@@ -1,0 +1,3 @@
+{"type":"session","version":9,"id":"99999999-9999-4999-8999-999999999999","timestamp":"2026-11-20T10:00:00.000Z","cwd":"/work/demo","futureField":true}
+{"type":"warp_drive","id":"e0000001","parentId":null,"timestamp":"2026-11-20T10:01:00.000Z","speed":9}
+{"type":"message","id":"e0000002","parentId":"e0000001","timestamp":"2026-11-20T10:02:00.000Z","mood":"curious","message":{"role":"assistant","content":[{"type":"hologram","text":"hello"}],"api":"anthropic-messages","provider":"anthropic","model":"claude-sonnet-4-5","usage":{"input":"many","output":10,"cacheRead":0,"cacheWrite":0,"totalTokens":10,"audioTokenCount":7,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1763634120000}}

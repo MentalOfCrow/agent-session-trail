@@ -82,6 +82,14 @@ export interface FindOptions {
   kimiCodeHomes?: readonly string[];
   /** The older Kimi CLI's share folder (holding `sessions/` and `kimi.json`). Default: KIMI_SHARE_DIR, else `~/.kimi`. */
   kimiShareDir?: string;
+  /** Pi's agent folder (holding `sessions/` and `settings.json`). Default: PI_CODING_AGENT_DIR, else `~/.pi/agent`. */
+  piDir?: string;
+  /**
+   * Pi's session folder when it is not the per-cwd folder under `sessions/`.
+   * Default: PI_CODING_AGENT_SESSION_DIR, else `sessionDir` from
+   * `settings.json` in `piDir`. Pi writes session files directly in it.
+   */
+  piSessionDir?: string;
   /** Include archived sessions (Codex `archived_sessions/`). Default true. */
   includeArchived?: boolean;
   /** Include subagent transcripts. Default true. */

@@ -56,3 +56,4 @@ The agents' own sources and types:
 - Kimi Code (MoonshotAI/kimi-code, MIT), read at commit 2dc6a9a97b56cc8480983f56154c56acbebe886c: the wire record manifest, the official wire reader, the session layout and the usage writer.
 - Kimi CLI (MoonshotAI/kimi-cli, Apache-2.0), read at commit 9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82: the wire message types, the kosong message and usage models, and the session layout.
 - Crush (charmbracelet/crush, FSL-1.1-MIT), read at v1.0.0 (commit 4ffa23c99ecc5d125c5770605bbe2999f10dd9f0) and the message types of older tags: the database migrations and queries, the message part types, the data folder and project registry, and how sessions record tokens and cost.
+- Pi (earendil-works/pi, MIT), read at commit 3d5c66a8c353f3806ce46e78ee0b9ff2153ea0e2 and at the tags v0.25.0, v0.26.0 and v0.30.2: the session format documentation, the session writer and its version migrations, the message and usage types, and the usage breakdown.
