@@ -80,3 +80,22 @@ test('doctor --strict exits 0 when clean and 1 on drift', () => {
   assert.match(drift.out, /unknown type\s+brand-new-record/);
   assert.match(drift.out, /unknown field\s+assistant newTopField/);
 });
+
+test('--agent takes a comma-separated list, the same as repeating it', () => {
+  const repeated = run('list', '--json', '--limit', '0', '--agent', 'claude-code', '--agent', 'codex');
+  const commas = run('list', '--json', '--limit', '0', '--agent', 'claude-code,codex');
+  assert.equal(commas.code, 0, commas.err);
+  assert.equal(repeated.code, 0, repeated.err);
+  assert.deepEqual(JSON.parse(commas.out), JSON.parse(repeated.out));
+  const spaced = run('list', '--json', '--limit', '0', '--agent', 'claude-code, codex,codex');
+  assert.deepEqual(JSON.parse(spaced.out), JSON.parse(repeated.out));
+});
+
+test('an unknown or empty agent inside a --agent list is an error with exit code 2', () => {
+  const unknown = run('list', '--agent', 'claude-code,nope');
+  assert.equal(unknown.code, 2);
+  assert.match(unknown.err, /unknown agent "nope"/);
+  const empty = run('list', '--agent', 'claude-code,');
+  assert.equal(empty.code, 2);
+  assert.match(empty.err, /empty agent name in --agent "claude-code,"/);
+});
