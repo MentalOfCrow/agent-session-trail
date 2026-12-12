@@ -2,17 +2,21 @@
  * Where Crush keeps sessions, and cheap discovery.
  *
  * Crush is per project, not per user. The data directory is `data_directory`
- * in the project's config, default `.crush` relative to the working directory
- * and overridable by `CRUSH_DATA_DIR`; the database is `<data>/crush.db`
- * (internal/config/config.go L30, L509-513; internal/config/load.go L247,
- * L906-927; internal/db/connect.go L101).
+ * in the project's config, default the closest `.crush` folder at or above
+ * the working directory, else `<cwd>/.crush`, and `CRUSH_DATA_DIR` (or
+ * `--data-dir`) overrides it; the database is `<data>/crush.db`
+ * (internal/config/config.go L30, L548; internal/config/load.go L244-247,
+ * L936-945; internal/db/connect.go L101).
  *
  * The global registry `projects.json` lists each project's `path` and
  * `data_dir` (internal/projects/projects.go). It sits beside `crush.json`,
  * whose folder is `$CRUSH_GLOBAL_DATA`, else `$XDG_DATA_HOME/crush`, else
  * `~/.local/share/crush` on Unix and `%LOCALAPPDATA%\crush` on Windows
- * (internal/config/load.go L1649-1669). Relative `data_dir` values resolve
- * against the project's `path`, as `setDefaults` does when it registers them.
+ * (GlobalConfigData, internal/config/load.go L1669-1689; Crush joins
+ * `CRUSH_GLOBAL_DATA` as given, so it is not resolved here either). Relative
+ * `data_dir` values resolve against the project's `path`, as `setDefaults`
+ * does when it registers them. Line numbers are v1.0.0's
+ * (4ffa23c99ecc5d125c5770605bbe2999f10dd9f0).
  *
  * Every SQLite file starts with the same bytes, so a database outside this
  * layout cannot be sniffed: pass `agent: 'crush'` for such a path. A path
@@ -41,7 +45,7 @@ export interface CrushProject {
 export function crushGlobalData(options: Options = {}): string {
   if (options.crushGlobalData) return options.crushGlobalData;
   const env = envValue(options, 'CRUSH_GLOBAL_DATA');
-  if (env) return resolve(env);
+  if (env) return join(env);
   const xdg = envValue(options, 'XDG_DATA_HOME');
   if (xdg && isAbsolute(xdg)) return join(xdg, 'crush');
   const home = homeOf(options);
@@ -53,6 +57,9 @@ export function crushGlobalData(options: Options = {}): string {
 export async function crushProjects(options: Options = {}): Promise<CrushProject[]> {
   if (options.crushDataDirs) return options.crushDataDirs.map((dataDir) => ({ dataDir }));
   const out: CrushProject[] = [];
+  // CRUSH_DATA_DIR names a data folder directly, so it counts with or without a registry.
+  const envDir = envValue(options, 'CRUSH_DATA_DIR');
+  if (envDir) out.push({ dataDir: isAbsolute(envDir) ? join(envDir) : resolve(envDir) });
   try {
     const text = await readFile(join(crushGlobalData(options), 'projects.json'), 'utf8');
     const doc = text.length < 1_000_000 ? obj(tryJson(text)) : undefined;
@@ -61,13 +68,11 @@ export async function crushProjects(options: Options = {}): Promise<CrushProject
       const dir = str(e?.data_dir);
       if (!dir) continue;
       const path = str(e?.path);
-      out.push(defined({ dataDir: isAbsolute(dir) ? dir : resolve(path ?? '.', dir), project: path }));
+      out.push(defined({ dataDir: isAbsolute(dir) ? join(dir) : resolve(path ?? '.', dir), project: path }));
     }
   } catch {
-    return [];
+    // No registry (Crush never run with this global folder, or unreadable): only CRUSH_DATA_DIR.
   }
-  const envDir = envValue(options, 'CRUSH_DATA_DIR');
-  if (envDir) out.unshift({ dataDir: isAbsolute(envDir) ? envDir : resolve(envDir) });
   const seen = new Set<string>();
   return out.filter((p) => !seen.has(p.dataDir) && seen.add(p.dataDir));
 }

@@ -2,6 +2,16 @@
 
 All notable changes to this package are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a release that breaks the public API or the event schema raises the minor version (0.1 to 0.2) and says so under "Breaking"; fixes and additions raise the patch version.
 
+## Unreleased
+
+### Added
+
+- Crush (charmbracelet/crush), as the agent `crush`. Each project's `crush.db` is found through Crush's project registry (`projects.json` under `CRUSH_GLOBAL_DATA`, `$XDG_DATA_HOME/crush`, `~/.local/share/crush`, or `%LOCALAPPDATA%\crush` on Windows) and `CRUSH_DATA_DIR`; one session per ref, or every session of a database given as a bare path. Messages, reasoning, tool calls and results (with the v1.0.0 `outcome` of a denied, cancelled or interrupted call), shell commands, subagent reports, turns, errors and compaction checkpoints are read into the schema, subagent sessions linked to their parents. Crush stores no token counts per call (its token columns hold the context size at the last step), so every Crush session is marked `usageRecorded: false`; the dollar cost Crush recorded is reported once per top-level session, subagents included. `doctor` checks tables, columns, part types, finish reasons and tool outcomes against Crush v1.0.0 and the values older releases wrote. New options `crushGlobalData` and `crushDataDirs`. Contributed by Flavio Martil (#9, issue #3).
+
+### Changed
+
+- `Session.usageRecorded`: a usage event with no tokens, which carries only a cost the agent recorded, no longer clears it. Only Crush emits such events for sessions marked `usageRecorded: false`.
+
 ## 0.1.2 (2026-12-10)
 
 ### Added

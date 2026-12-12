@@ -1,6 +1,6 @@
--- Hand-written schema of Crush's public SQLite store at
--- charmbracelet/crush 53032942c48d498a3cfd108183b2b47ed3d20092.
--- Columns come from internal/db/migrations and internal/db/models.go.
+-- Hand-written schema of Crush's SQLite store at charmbracelet/crush v1.0.0
+-- (4ffa23c99ecc5d125c5770605bbe2999f10dd9f0). Columns come from
+-- internal/db/migrations and internal/db/models.go.
 CREATE TABLE goose_db_version (
   version_id INTEGER PRIMARY KEY,
   is_applied INTEGER NOT NULL,
@@ -8,7 +8,9 @@ CREATE TABLE goose_db_version (
 );
 INSERT INTO goose_db_version (version_id, is_applied, tstamp) VALUES
   (20250424200609, 1, '2026-11-20 09:00:00'),
-  (20261130000000, 1, '2026-11-20 09:00:00');
+  (20261130000000, 1, '2026-11-20 09:00:00'),
+  (20261201000000, 1, '2026-12-10 09:00:00'),
+  (20261201000001, 1, '2026-12-10 09:00:00');
 
 CREATE TABLE sessions (
   id TEXT PRIMARY KEY,
@@ -22,7 +24,10 @@ CREATE TABLE sessions (
   created_at INTEGER NOT NULL,
   summary_message_id TEXT,
   todos TEXT,
-  channel TEXT
+  channel TEXT,
+  summary_cut_message_id TEXT,
+  prev_summary_message_id TEXT,
+  prev_summary_cut_message_id TEXT
 );
 
 CREATE TABLE messages (
@@ -65,3 +70,15 @@ CREATE TABLE disabled_skills (name TEXT PRIMARY KEY);
 CREATE TABLE enabled_skills (name TEXT PRIMARY KEY);
 CREATE TABLE mcp_disabled_servers (name TEXT PRIMARY KEY);
 CREATE TABLE mcp_enabled_servers (name TEXT PRIMARY KEY);
+
+CREATE TABLE compaction_ledger (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  seq INTEGER NOT NULL CHECK (seq >= 0),
+  kind TEXT NOT NULL,
+  text TEXT NOT NULL,
+  relevance INTEGER NOT NULL DEFAULT 0 CHECK (relevance >= 0),
+  sources TEXT NOT NULL DEFAULT '[]',
+  retires TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL
+);
