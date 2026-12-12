@@ -1,0 +1,1 @@
+{"id":"20000000-0000-4000-8000-000000000010","timestamp":"2026-12-01T10:00:50.900000","source":"environment","forgotten_event_ids":["20000000-0000-4000-8000-000000000004","20000000-0000-4000-8000-000000000005"],"summary":"Read server.ts and added a /health route.","summary_offset":1,"llm_response_id":"chatcmpl-cond-1","kind":"Condensation"}

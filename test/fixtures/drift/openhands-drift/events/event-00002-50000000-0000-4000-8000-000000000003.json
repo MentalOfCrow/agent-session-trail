@@ -1,0 +1,1 @@
+{"id":"50000000-0000-4000-8000-000000000003","timestamp":"2026-12-02T10:00:02.000003","source":"agent","llm_message":{"role":"assistant","content":[{"cache_prompt":false,"type":"text","text":"Hi."}],"thinking_blocks":[]},"llm_response_id":"resp_future","activated_skills":[],"extended_content":[],"kind":"MessageEvent"}

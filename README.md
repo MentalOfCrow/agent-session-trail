@@ -41,6 +41,7 @@ Installing the package provides the `agent-session-trail` command. `npx agent-se
 | Kimi Code | `~/.kimi-code/sessions`, `KIMI_CODE_HOME`, the Kimi desktop app's runtime home; `~/.kimi/sessions` and `KIMI_SHARE_DIR` for the older Kimi CLI | JSONL wire logs; JSONL context files | Published source and fixtures |
 | Crush | `crush.db` in each project's data folder (default `<project>/.crush`), listed in `projects.json` under `~/.local/share/crush` (`CRUSH_GLOBAL_DATA`, `XDG_DATA_HOME`, `%LOCALAPPDATA%` on Windows); `CRUSH_DATA_DIR` | SQLite | Published source and fixtures |
 | Pi | `~/.pi/agent/sessions`, `PI_CODING_AGENT_DIR`; one session folder from `PI_CODING_AGENT_SESSION_DIR` or the `sessionDir` setting | JSONL tree (session format versions 1 to 3) | Published source and fixtures |
+| OpenHands | `~/.openhands/conversations`, `OPENHANDS_CONVERSATIONS_DIR`, `OPENHANDS_PERSISTENCE_DIR` | JSON state file and one JSON file per event | Published source and fixtures |
 
 Every location honours the environment variable the agent itself reads, and every default resolves under a `home` option, so tests and tools can point the library at any folder. [docs/formats.md](docs/formats.md) holds the per-agent source trail: where each agent stores history, its record shapes, the source files that write them and other parsers.
 
@@ -54,6 +55,7 @@ Kimi Code records the model alias from its config (`kimi-code/kimi-for-coding`) 
 
 Crush keeps no token counts of its calls on disk. The `prompt_tokens` and `completion_tokens` columns of a Crush session hold the size of the context at its last step (reset to an estimate after a compaction), not totals, so every Crush session is marked `usageRecorded: false`. The dollar cost Crush recorded is a total and is reported: one usage event per top-level session, with no tokens, carrying the cost of the session and of its subagents (Crush adds a subagent's cost to its parent's, so subagent sessions report none). `stats` therefore shows Crush cost but no Crush tokens, and counts one call per session. Models on a flat-rate plan record no cost.
 Pi stores usage on each assistant message, plus `usage` entries, compactions, branch summaries and tool results. Pi names no model for the last three, so neither does agent-session-trail: `stats` uses the dollars Pi recorded and lists them as unpriced when it recorded none. A request that failed before the provider answered is stored with zero tokens and is not counted as a call. Forks and branches copy earlier calls into new files; each copy is counted once, including in session files from Pi 0.30.2 and older.
+OpenHands writes event times without a time zone. agent-session-trail reads them in the zone of the machine it runs on, so a conversation copied from a machine in another zone shows times shifted by the difference. A model call is dated by the event it produced; a call no event names (a subagent's call copied into its parent, title generation) is dated by its cost entry when OpenHands priced every call of that model, and is otherwise undated. Calls of a subagent are stored both in its own folder and in its parent's totals, and count once.
 
 ## Requirements
 
@@ -236,6 +238,7 @@ Steps for a new agent:
 | Kimi Code and Kimi CLI | No | MoonshotAI/kimi-code source and its generated wire record manifest; MoonshotAI/kimi-cli source |
 | Crush | No | charmbracelet/crush source at v1.0.0, and the message types of older releases |
 | Pi | No | earendil-works/pi source and session format docs |
+| OpenHands | No | OpenHands/OpenHands-CLI source; OpenHands/software-agent-sdk v1.28.1 source and its recorded test files |
 
 ## Stability
 

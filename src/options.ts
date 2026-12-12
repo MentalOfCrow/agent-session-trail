@@ -90,6 +90,10 @@ export interface FindOptions {
    * `settings.json` in `piDir`. Pi writes session files directly in it.
    */
   piSessionDir?: string;
+  /** OpenHands conversations folder. Default: OPENHANDS_CONVERSATIONS_DIR, else OPENHANDS_PERSISTENCE_DIR/conversations, else `~/.openhands/conversations`. */
+  openhandsConversationsDir?: string;
+  /** OpenHands persistence folder (holding `conversations/`). Default: OPENHANDS_PERSISTENCE_DIR, else `~/.openhands`. */
+  openhandsPersistenceDir?: string;
   /** Include archived sessions (Codex `archived_sessions/`). Default true. */
   includeArchived?: boolean;
   /** Include subagent transcripts. Default true. */

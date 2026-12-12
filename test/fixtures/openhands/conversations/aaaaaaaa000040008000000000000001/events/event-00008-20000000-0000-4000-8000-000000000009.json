@@ -1,0 +1,1 @@
+{"id":"20000000-0000-4000-8000-000000000009","timestamp":"2026-12-01T10:00:42.800000","source":"agent","tool_name":"terminal","tool_call_id":"toolu_03","error":"Command timed out after 30 seconds.","kind":"AgentErrorEvent"}

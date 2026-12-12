@@ -12,6 +12,7 @@ import { goose } from './goose.js';
 import { kilo } from './kilo.js';
 import { opencode } from './opencode.js';
 import { pi } from './pi.js';
+import { openhands } from './openhands.js';
 import { qwenCode } from './qwen-code.js';
 import { rooCode } from './roo-code.js';
 import type { Adapter } from './types.js';
@@ -26,7 +27,7 @@ import type { Adapter } from './types.js';
  * id in the path and must come before Cline. A new agent adds its AgentId
  * to schema.ts and its adapter here.
  */
-export const ADAPTERS: readonly Adapter[] = [codex, geminiCli, qwenCode, pi, opencode, kilo, rooCode, cline, copilotCli, continueAgent, goose, crush, cursor, kimiCode, claudeCode];
+export const ADAPTERS: readonly Adapter[] = [codex, geminiCli, qwenCode, pi, opencode, kilo, rooCode, cline, copilotCli, continueAgent, goose, crush, cursor, kimiCode, openhands, claudeCode];
 
 export function adapterFor(agent: AgentId): Adapter {
   const a = ADAPTERS.find((x) => x.agent === agent);

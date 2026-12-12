@@ -1,0 +1,1 @@
+{"id":"30000000-0000-4000-8000-000000000005","timestamp":"2026-12-02T09:00:10.000005","source":"agent","tool_call_id":"read_1","title":"Read .env","status":"failed","tool_kind":"read","raw_input":{"path":"/work/demo/.env"},"raw_output":"Permission denied.","is_error":true,"kind":"ACPToolCallEvent"}

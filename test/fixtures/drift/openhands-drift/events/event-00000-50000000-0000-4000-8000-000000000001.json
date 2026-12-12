@@ -1,0 +1,1 @@
+{"id":"50000000-0000-4000-8000-000000000001","timestamp":"2026-12-02T10:00:00.000001","source":"user","llm_message":{"role":"user","content":[{"cache_prompt":false,"type":"hologram","data":"x"}],"thinking_blocks":[],"future_message":true},"activated_skills":[],"extended_content":[],"new_field":1,"kind":"MessageEvent"}

@@ -1,0 +1,1 @@
+{"id":"20000000-0000-4000-8000-000000000014","timestamp":"2026-12-01T10:02:20.000400","source":"environment","tool_name":"terminal","tool_call_id":"toolu_04","rejection_reason":"Keep the build folder.","rejection_source":"user","action_id":"20000000-0000-4000-8000-000000000013","kind":"UserRejectObservation"}
