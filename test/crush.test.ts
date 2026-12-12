@@ -312,3 +312,48 @@ sqliteTest('crush: doctor is clean on a v1.0.0 database and reports drift', asyn
   assert.ok(ofKind(events, 'unknown').every((e) => e.raw !== undefined), 'nothing dropped');
   assert.equal(ofKind(events, 'unknown').length, 2);
 });
+
+sqliteTest('crush: a turn stopped after a tool step ends at that step; a resumed request after compaction is not typed', async () => {
+  const S = '44444444-4444-4444-8444-444444444444';
+  const day = 86_400;
+  const row = (id: string, role: string, parts: unknown[], t: number, summary = 0) =>
+    `('${id}', '${S}', '${role}', '${JSON.stringify(parts).replace(/'/g, "''")}', ${role === 'assistant' ? "'m'" : 'NULL'}, ${t}, ${t}, NULL, ${role === 'assistant' ? "'p'" : 'NULL'}, ${summary}, NULL)`;
+  const t0 = 1795000000;
+  const sql = `INSERT INTO sessions (id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id)
+VALUES ('${S}', NULL, 'Loop', 9, 0, 0, 0, ${t0 + 2 * day}, ${t0}, 'm-sum', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO messages (id, session_id, role, parts, model, created_at, updated_at, finished_at, provider, is_summary_message, model_name) VALUES
+${[
+    row('m-u1', 'user', [{ type: 'text', data: { text: 'Fix the build.' } }], t0),
+    row('m-a1', 'assistant', [{ type: 'tool_call', data: { id: 'c1', name: 'bash', input: '{}', provider_executed: false, finished: true } }, { type: 'finish', data: { reason: 'tool_use', time: t0 + 5 } }], t0 + 1),
+    row('m-t1', 'tool', [{ type: 'tool_result', data: { tool_call_id: 'c1', name: 'bash', content: 'ok', is_error: false } }], t0 + 6),
+    row('m-u2', 'user', [{ type: 'text', data: { text: 'Next task.' } }], t0 + day),
+    row('m-a2', 'assistant', [{ type: 'tool_call', data: { id: 'c2', name: 'bash', input: '{}', provider_executed: false, finished: true } }, { type: 'finish', data: { reason: 'tool_use', time: t0 + day + 4 } }], t0 + day + 1),
+    row('m-t2', 'tool', [{ type: 'tool_result', data: { tool_call_id: 'c2', name: 'bash', content: 'ok', is_error: false } }], t0 + day + 5),
+    row('m-sum', 'assistant', [{ type: 'text', data: { text: 'Summary.' } }, { type: 'finish', data: { reason: 'end_turn', time: t0 + day + 7 } }], t0 + day + 6, 1),
+    row('m-u3', 'user', [{ type: 'text', data: { text: 'The previous session was interrupted because it got too long, the initial user request was: `Next task.`' } }], t0 + day + 8),
+    row('m-a3', 'assistant', [{ type: 'text', data: { text: 'Done.' } }, { type: 'finish', data: { reason: 'end_turn', time: t0 + day + 10 } }], t0 + day + 9),
+  ].join(',\n')};
+`;
+  const extra = join(await mkdtemp(join(tmpdir(), 'agent-session-trail-crush-loop-')), 'loop.sql');
+  await writeFile(extra, sql);
+  const { data } = await dataDir(extra);
+  const ref = (await found({ crushDataDirs: [data], home: NO_HOME, env: {} })).find((r) => r.id === S)!;
+  const { events } = await collect(ref);
+  const turns = ofKind(events, 'turn');
+  assert.deepEqual(turns.map((t) => [t.phase, t.durationMs, t.reason]), [
+    ['end', 5000, 'stopped_after_tool_step'],
+    ['end', 10000, undefined],
+  ]);
+  const users = ofKind(events, 'message').filter((m) => m.role === 'user');
+  assert.deepEqual(users.map((m) => [m.text.slice(0, 10), m.injected]), [['Fix the bu', undefined], ['Next task.', undefined], ['The previo', true]]);
+});
+
+test('crush: CRUSH_DATA_DIR naming a registered folder keeps the registry project', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-session-trail-crush-env-'));
+  const data = join(root, 'demo', '.crush');
+  const global = join(root, 'global');
+  await mkdir(global, { recursive: true });
+  await writeFile(join(global, 'projects.json'), JSON.stringify({ projects: [{ path: '/work/proj', data_dir: data }] }));
+  const projects = await crushProjects({ home: NO_HOME, env: { CRUSH_GLOBAL_DATA: global, CRUSH_DATA_DIR: data } });
+  assert.deepEqual(projects, [{ dataDir: join(data), project: '/work/proj' }]);
+});

@@ -73,8 +73,15 @@ export async function crushProjects(options: Options = {}): Promise<CrushProject
   } catch {
     // No registry (Crush never run with this global folder, or unreadable): only CRUSH_DATA_DIR.
   }
-  const seen = new Set<string>();
-  return out.filter((p) => !seen.has(p.dataDir) && seen.add(p.dataDir));
+  // Crush registers the folder it used, CRUSH_DATA_DIR included (cmd/root.go
+  // projects.Register), so the same folder can come from both: keep the
+  // registry entry, which knows the project path.
+  const byDir = new Map<string, CrushProject>();
+  for (const p of out) {
+    const had = byDir.get(p.dataDir);
+    if (!had || (!had.project && p.project)) byDir.set(p.dataDir, p);
+  }
+  return [...byDir.values()];
 }
 
 /** One ref per session in each registered database (file = the database). */

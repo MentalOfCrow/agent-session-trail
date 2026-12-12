@@ -248,10 +248,17 @@ function messageRow(row: Row, mapper: MessageMapper, summaryId: string | undefin
   return events;
 }
 
+/** The note Crush puts before a request it re-queued after an auto-compaction (agent.go modelPrompt). */
+const RESUMED_PROMPT = 'The previous session was interrupted because it got too long, the initial user request was: `';
+
 class MessageMapper {
   private toolNames = new Map<string, string>();
   /** `created_at` (Unix seconds) of the first user-role row since the last turn ended. */
   private turnStart: number | undefined;
+  /** The last step finish of the open turn, when it was `tool_use` (another step was expected). */
+  private openStep: { time: number | undefined; base: Base } | undefined;
+  /** A compaction checkpoint came after the last step finish: Crush continues the turn after it. */
+  private afterCheckpoint = false;
   lastModel: string | undefined;
   lastProvider: string | undefined;
 
@@ -264,6 +271,7 @@ class MessageMapper {
     const summary = intOf(row.is_summary_message) === 1 || (summaryId !== undefined && summaryId === str(row.id));
     const created = intOf(row.created_at);
     let shell = false;
+    let report = false;
 
     for (const part of parts) {
       if (!isObj(part)) {
@@ -340,7 +348,12 @@ class MessageMapper {
           const reason = str(d.reason) ?? '';
           if (reason && !FINISH_REASONS.has(reason)) fields.push(`part:finish.reason:${reason}`);
           // Every step gets a finish; `tool_use` means another step follows. A checkpoint's finish ends no turn.
+          if (reason === 'tool_use' && !summary) {
+            this.openStep = { time: intOf(d.time), base };
+            this.afterCheckpoint = false;
+          }
           if (reason !== 'tool_use' && !summary) {
+            this.openStep = undefined;
             const startedAt = this.turnStart ?? created;
             const at = intOf(d.time);
             after.push(defined({
@@ -364,6 +377,7 @@ class MessageMapper {
         }
         case 'sub_agent_report': {
           injected = true;
+          report = true;
           const label = str(d.label) ?? '';
           const job = str(d.job);
           texts.push(`${label}${job ? ` (job ${job})` : ''}: ${str(d.output) ?? ''}`);
@@ -372,6 +386,33 @@ class MessageMapper {
       }
     }
 
+    const prompt = role === 'user' && !shell && !report;
+    // After an auto-compaction cut a turn short, Crush re-queues the request and
+    // writes it again as a user row with a fixed note (SessionAgentCall.modelPrompt
+    // in internal/agent/agent.go), not marked hidden. Inference: a user row right
+    // after a checkpoint that starts with that note is Crush's, not typed.
+    const resumed = prompt && this.afterCheckpoint && texts[0]?.startsWith(RESUMED_PROMPT) === true;
+    if (resumed) injected = true;
+    const typedPrompt = prompt && !resumed;
+    // A turn can stop on a `tool_use` step with no later finish: loop detection
+    // or a blocked compaction stop the loop after the step, and a process killed
+    // mid-turn leaves the same shape (agent.go StopWhen, ErrCompactionBlocked;
+    // settle.go repairs only unanswered tool calls). Inference: when the next
+    // typed prompt arrives with that step still open and no checkpoint after it,
+    // the turn ended at that step's finish.
+    const closed: SessionEvent[] = [];
+    if (typedPrompt && this.turnStart !== undefined && this.openStep && !this.afterCheckpoint) {
+      const at = this.openStep.time;
+      closed.push(defined({
+        kind: 'turn' as const, ...this.openStep.base, phase: 'end' as const,
+        durationMs: at !== undefined && at >= this.turnStart ? (at - this.turnStart) * 1000 : undefined,
+        reason: 'stopped_after_tool_step',
+      }));
+      this.turnStart = undefined;
+      this.openStep = undefined;
+    }
+    if (summary) this.afterCheckpoint = true;
+    else if (prompt) this.afterCheckpoint = false;
     // A bang-mode shell command runs without the model, so it starts no turn (Message.IsPrompt in content.go).
     if (role === 'user' && !shell && this.turnStart === undefined) this.turnStart = created;
     if (role === 'assistant') {
@@ -381,7 +422,7 @@ class MessageMapper {
       if (provider) this.lastProvider = provider;
     }
     const text = texts.join('\n');
-    const events: SessionEvent[] = [...before];
+    const events: SessionEvent[] = [...closed, ...before];
     if (role !== 'tool' || text || attachments.length) {
       events.push(defined({
         kind: 'message' as const, ...base, role: role as Role, text,
