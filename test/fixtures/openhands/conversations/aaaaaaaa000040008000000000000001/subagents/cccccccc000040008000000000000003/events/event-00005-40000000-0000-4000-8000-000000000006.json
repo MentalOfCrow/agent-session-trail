@@ -1,0 +1,1 @@
+{"id":"40000000-0000-4000-8000-000000000006","timestamp":"2026-12-01T10:01:30.000060","source":"environment","tool_name":"finish","tool_call_id":"toolu_s2","observation":{"content":[{"cache_prompt":false,"type":"text","text":"Tests pass."}],"is_error":false,"kind":"FinishObservation"},"action_id":"40000000-0000-4000-8000-000000000005","kind":"ObservationEvent"}

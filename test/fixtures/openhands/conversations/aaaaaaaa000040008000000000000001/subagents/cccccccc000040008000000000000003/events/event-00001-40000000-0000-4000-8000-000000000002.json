@@ -1,0 +1,1 @@
+{"id":"40000000-0000-4000-8000-000000000002","timestamp":"2026-12-01T10:01:02.000020","source":"user","llm_message":{"role":"user","content":[{"cache_prompt":false,"type":"text","text":"Run npm test and report."}],"thinking_blocks":[]},"activated_skills":[],"extended_content":[],"kind":"MessageEvent"}

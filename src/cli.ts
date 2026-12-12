@@ -24,8 +24,9 @@ Agents: ${AGENTS.join(', ')}.
 Each agent's sessions are read from its default folder or the variable the
 agent itself honours (CLAUDE_CONFIG_DIR, CODEX_HOME, GEMINI_CLI_HOME,
 QWEN_HOME, XDG_DATA_HOME and OPENCODE_DB or KILO_DB, CLINE_DIR, COPILOT_HOME,
-CONTINUE_GLOBAL_DIR, GOOSE_PATH_ROOT, KIMI_CODE_HOME, KIMI_SHARE_DIR; Cursor:
-its user folder under XDG_CONFIG_HOME or APPDATA, and ~/.cursor). Task folders of Cline, Roo Code and
+CONTINUE_GLOBAL_DIR, GOOSE_PATH_ROOT, KIMI_CODE_HOME, KIMI_SHARE_DIR,
+OPENHANDS_CONVERSATIONS_DIR, OPENHANDS_PERSISTENCE_DIR; Cursor: its user
+folder under XDG_CONFIG_HOME or APPDATA, and ~/.cursor). Task folders of Cline, Roo Code and
 the legacy Kilo Code extension are read from every VS Code-family editor's
 storage and from a storage folder set in its user settings. History is never
 changed; the only file of its own written is the stats cache
@@ -253,8 +254,12 @@ async function resolveRef(arg: string): Promise<SessionRef> {
   // than one is an error that lists them.
   const exact: SessionRef[] = [];
   const prefixed: SessionRef[] = [];
+  // OpenHands names a conversation's folder by its id as 32 hex digits, which
+  // is the session id here, but its CLI also prints the id with dashes (the
+  // `--resume` hint, openhands_cli/entrypoint.py): both forms find it.
+  const hex = arg.replaceAll('-', '').toLowerCase();
   for await (const r of findSessions({ includeSubagents: true })) {
-    if (r.id === arg) exact.push(r);
+    if (r.id === arg || (r.agent === 'openhands' && /^[0-9a-f]{32}$/.test(hex) && r.id === hex)) exact.push(r);
     else if (r.id.startsWith(arg)) prefixed.push(r);
   }
   if (exact.length === 1) return exact[0]!;

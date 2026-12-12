@@ -2,6 +2,12 @@
 
 All notable changes to this package are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a release that breaks the public API or the event schema raises the minor version (0.1 to 0.2) and says so under "Breaking"; fixes and additions raise the patch version.
 
+## Unreleased
+
+### Added
+
+- OpenHands CLI (and conversations written by the OpenHands Software Agent SDK), as the agent `openhands`. Conversation folders in `~/.openhands/conversations`, `OPENHANDS_CONVERSATIONS_DIR` or `OPENHANDS_PERSISTENCE_DIR/conversations` are read into the schema, the task tool's subagent conversations included: messages, the assistant's text before each tool call, reasoning (including Responses API reasoning summaries), tool calls and results, ACP tool calls, compactions and errors. Usage comes from the per-call lists in `base_state.json`, each call dated by the event that names its response id, so calls to models LiteLLM cannot price keep their dates. The session id is the conversation folder name, as the CLI prints it. Event times, which OpenHands writes without a time zone, are read in the local zone. `doctor` reports unknown event kinds and fields against the SDK's models. New options `openhandsConversationsDir` and `openhandsPersistenceDir`. Contributed by Flavio Martil (#11).
+
 ## 0.1.2 (2026-12-10)
 
 ### Added

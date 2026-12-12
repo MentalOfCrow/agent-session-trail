@@ -51,6 +51,8 @@ Cursor keeps no usable token counts on disk: current builds write every count as
 
 Kimi Code records the model alias from its config (`kimi-code/kimi-for-coding`) on each call. The model id comes from the same file where it names one (a request record, or the model steps of the turn); otherwise the alias stays. The models of the Kimi Code sign-in (`kimi-for-coding`, `kimi-for-coding-highspeed`, `k3`) have no published per-token rate, so `stats` lists their calls as unpriced. Sessions that Kimi Code imported from the older Kimi CLI, and Kimi CLI sessions older than its wire log, hold no token counts and are marked `usageRecorded: false`.
 
+OpenHands writes event times without a time zone. agent-session-trail reads them in the zone of the machine it runs on, so a conversation copied from a machine in another zone shows times shifted by the difference. A model call is dated by the event it produced; a call no event names (a subagent's call copied into its parent, title generation) is dated by its cost entry when OpenHands priced every call of that model, and is otherwise undated. Calls of a subagent are stored both in its own folder and in its parent's totals, and count once.
+
 ## Requirements
 
 Node 22.13 or later, the first release where Node's built-in `node:sqlite` loads without a flag. Agents that store history in SQLite (OpenCode, Kilo, Goose, Cursor) are read with it. CI runs Node 22, 24 and 26.
@@ -230,7 +232,7 @@ Steps for a new agent:
 | Goose | No | aaif-goose/goose DDL and source |
 | Cursor | No | Reverse-engineered: codeburn and jazzyalex/agent-sessions parsers; token counts are zero in current builds |
 | Kimi Code and Kimi CLI | No | MoonshotAI/kimi-code source and its generated wire record manifest; MoonshotAI/kimi-cli source |
-| OpenHands | No | OpenHands/OpenHands-CLI and OpenHands/software-agent-sdk source |
+| OpenHands | No | OpenHands/OpenHands-CLI source; OpenHands/software-agent-sdk v1.28.1 source and its recorded test files |
 
 ## Stability
 

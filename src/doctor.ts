@@ -296,6 +296,7 @@ const COPY_CAUSE: Partial<Record<AgentId, string>> = {
   codex: 'forked sessions copy the parent session\'s records',
   opencode: 'forked sessions copy messages under new ids; copies are matched by content',
   kilo: 'forked sessions copy messages under new ids; copies are matched by content',
+  openhands: 'a subagent\'s calls are also kept in its parent conversation\'s totals',
 };
 
 function copyNotes(r: AgentReport): string[] {

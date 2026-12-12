@@ -1,0 +1,1 @@
+{"id":"30000000-0000-4000-8000-000000000004","timestamp":"2026-12-02T09:00:09.000004","source":"agent","tool_call_id":"exec_1","title":"npm test","status":"completed","tool_kind":"execute","raw_input":{"command":"npm test"},"content":[{"type":"content","content":{"type":"text","text":"3 passing"}}],"is_error":false,"kind":"ACPToolCallEvent"}

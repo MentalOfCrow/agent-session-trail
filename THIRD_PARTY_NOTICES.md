@@ -55,3 +55,5 @@ The agents' own sources and types:
 - Goose (aaif-goose/goose, Apache-2.0).
 - Kimi Code (MoonshotAI/kimi-code, MIT), read at commit 2dc6a9a97b56cc8480983f56154c56acbebe886c: the wire record manifest, the official wire reader, the session layout and the usage writer.
 - Kimi CLI (MoonshotAI/kimi-cli, Apache-2.0), read at commit 9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82: the wire message types, the kosong message and usage models, and the session layout.
+- OpenHands CLI (OpenHands/OpenHands-CLI, MIT), read at commit 283c6ac3610f4299f405f7389f65766dcb83e12a: the conversation locations and the SDK version it pins.
+- OpenHands Software Agent SDK (OpenHands/software-agent-sdk, MIT), read at v1.28.1 (commit edaac806d1599a4ee1662fd4008fbcd7b537ecd1) and commit f6d5bcdced2c83cfd2ade03e37aed4292de50886: the event and state models, the event store layout, the usage writer and its recorded test files.
