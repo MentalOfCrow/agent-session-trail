@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { appendFile, cp, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { PRICES, PRICE_OVERRIDES, PRICE_SOURCE, UNPRICED_MODELS, costOf, findPrice, priceCall, type ModelPrice } from '../src/pricing.js';
@@ -323,4 +323,16 @@ test('code hash: in the package folder every adapter counts; in a bundle only th
 test('usage cache folder: AGENT_SESSION_TRAIL_CACHE_DIR, else a agent-session-trail folder in the OS cache folder', () => {
   assert.equal(usageCacheDir({ AGENT_SESSION_TRAIL_CACHE_DIR: ' /work/cache ' }), '/work/cache');
   assert.match(usageCacheDir({ XDG_CACHE_HOME: '/work/xdg', LOCALAPPDATA: '/work/local' }), /agent-session-trail/);
+});
+
+test('usage cache ignores a relative XDG_CACHE_HOME on Linux', () => {
+  const platform = process.platform;
+  Object.defineProperty(process, 'platform', { value: 'linux' });
+  try {
+    assert.equal(usageCacheDir({ XDG_CACHE_HOME: 'cache' }), join(homedir(), '.cache', 'agent-session-trail'));
+    assert.equal(usageCacheDir({ XDG_CACHE_HOME: '/work/cache' }), join('/work/cache', 'agent-session-trail'));
+    assert.equal(usageCacheDir({ XDG_CACHE_HOME: '' }), join(homedir(), '.cache', 'agent-session-trail'));
+  } finally {
+    Object.defineProperty(process, 'platform', { value: platform });
+  }
 });
