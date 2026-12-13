@@ -26,7 +26,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { availableParallelism, homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { adapterFor } from './adapters/registry.js';
@@ -342,7 +342,8 @@ export function usageCacheDir(env: Record<string, string | undefined> = process.
   // turn into a relative path, which would put the cache in whatever folder
   // the command was run from.
   if (process.platform === 'win32') return join(env.LOCALAPPDATA?.trim() || join(home, 'AppData', 'Local'), 'agent-session-trail', 'Cache');
-  return join(env.XDG_CACHE_HOME?.trim() || join(home, '.cache'), 'agent-session-trail');
+  const xdgCacheHome = env.XDG_CACHE_HOME?.trim();
+  return join(xdgCacheHome && isAbsolute(xdgCacheHome) ? xdgCacheHome : join(home, '.cache'), 'agent-session-trail');
 }
 
 // Still 1 after the twelfth value per call (its speed) was added: a file
