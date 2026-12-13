@@ -226,6 +226,24 @@ test('values from session content cannot add lines to show or stats output', () 
   assert.ok(!stats.out.split('\n').some((l) => /^2026-11-01\s+codex/.test(l)), stats.out);
 });
 
+test('stats CSV keeps a synthetic model with comma, quote and newline in one field', () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'agent-session-trail-csv-')), 'claude');
+  const project = join(dir, 'projects', '-work-demo');
+  mkdirSync(project, { recursive: true });
+  const id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const model = 'demo, "preview"\nnext';
+  writeFileSync(join(project, id + '.jsonl'), JSON.stringify({
+    type: 'assistant', sessionId: id, uuid: 'eeee0002-0000-4000-8000-000000000002',
+    timestamp: '2026-01-01T00:00:01.000Z', version: '2.0.14', cwd: '/work/demo', requestId: 'req_csv',
+    message: { id: 'msg_csv', type: 'message', role: 'assistant', model, content: [{ type: 'text', text: 'Done.' }], usage: { input_tokens: 1234, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
+  }) + '\n');
+  const csv = run({ CLAUDE_CONFIG_DIR: dir }, 'stats', '--agent', 'claude-code', '--csv', '--no-cache', '--utc');
+  assert.equal(csv.code, 0, csv.err);
+  assert.equal(csv.out.split('\n').length, 3);
+  assert.match(csv.out, /2026-01-01,claude-code,"demo, ""preview""\\nnext",,1,1234,5,0,0,,0,1\n$/);
+  assert.match(csv.err, /Not priced:/);
+});
+
 test('doctor prints a file name with a newline in it on one line', { skip: process.platform === 'win32' && 'Windows file names cannot hold a newline' }, () => {
   const home = mkdtempSync(join(tmpdir(), 'agent-session-trail-doctor-name-'));
   const day = join(home, 'sessions', '2026', '11', '20');
