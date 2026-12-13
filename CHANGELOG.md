@@ -2,7 +2,7 @@
 
 All notable changes to this package are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a release that breaks the public API or the event schema raises the minor version (0.1 to 0.2) and says so under "Breaking"; fixes and additions raise the patch version.
 
-## Unreleased
+## 0.1.3 (2026-12-13)
 
 ### Added
 

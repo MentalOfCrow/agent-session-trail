@@ -1,6 +1,6 @@
 {
   "name": "agent-session-trail",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Read coding agents' session histories into one normalised, versioned schema. Streaming, zero runtime dependencies.",
   "keywords": [
     "coding agents",
