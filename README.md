@@ -8,7 +8,7 @@ Status: version 0.1.2. The API may change before 1.0 (see [Stability](#stability
 
 What the package provides:
 
-- Fourteen agents behind one schema.
+- Seventeen agents behind one schema.
 - A `doctor` command that reports, per agent and agent version, every record type and field the adapters do not know, with `--strict` for CI and `--redact` for pasting a report into a public issue (`--redact` replaces every path with the agent name and a short hash).
 - Token usage mapped to one rule for every agent, including agents that changed their own rule over time (the adapters apply the rule in force when each record was written).
 - Model calls copied into resumed and forked sessions are counted once.
@@ -57,7 +57,9 @@ Mistral Vibe stores one cumulative token total per session, not per call, so its
 Kimi Code records the model alias from its config (`kimi-code/kimi-for-coding`) on each call. The model id comes from the same file where it names one (a request record, or the model steps of the turn); otherwise the alias stays. The models of the Kimi Code sign-in (`kimi-for-coding`, `kimi-for-coding-highspeed`, `k3`) have no published per-token rate, so `stats` lists their calls as unpriced. Sessions that Kimi Code imported from the older Kimi CLI, and Kimi CLI sessions older than its wire log, hold no token counts and are marked `usageRecorded: false`.
 
 Crush keeps no token counts of its calls on disk. The `prompt_tokens` and `completion_tokens` columns of a Crush session hold the size of the context at its last step (reset to an estimate after a compaction), not totals, so every Crush session is marked `usageRecorded: false`. The dollar cost Crush recorded is a total and is reported: one usage event per top-level session, with no tokens, carrying the cost of the session and of its subagents (Crush adds a subagent's cost to its parent's, so subagent sessions report none). `stats` therefore shows Crush cost but no Crush tokens, and counts one call per session. Models on a flat-rate plan record no cost.
+
 Pi stores usage on each assistant message, plus `usage` entries, compactions, branch summaries and tool results. Pi names no model for the last three, so neither does agent-session-trail: `stats` uses the dollars Pi recorded and lists them as unpriced when it recorded none. A request that failed before the provider answered is stored with zero tokens and is not counted as a call. Forks and branches copy earlier calls into new files; each copy is counted once, including in session files from Pi 0.30.2 and older.
+
 OpenHands writes event times without a time zone. agent-session-trail reads them in the zone of the machine it runs on, so a conversation copied from a machine in another zone shows times shifted by the difference. A model call is dated by the event it produced; a call no event names (a subagent's call copied into its parent, title generation) is dated by its cost entry when OpenHands priced every call of that model, and is otherwise undated. Calls of a subagent are stored both in its own folder and in its parent's totals, and count once.
 
 ## Requirements

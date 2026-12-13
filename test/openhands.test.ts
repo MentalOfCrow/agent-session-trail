@@ -264,6 +264,9 @@ test('openhands: a conversations folder as a bare path opens the conversation wr
     utimesSync(join(root, id, 'base_state.json'), seconds, seconds);
   }
   assert.equal((await openhands.refFor(root)).id, 'a0');
+  // Typed as a bare path, with or without the trailing slash, it is detected as OpenHands.
+  assert.equal(await detectAgent(root), 'openhands');
+  assert.equal(await detectAgent(root + '/'), 'openhands');
 });
 
 test('openhands: bare paths detect the conversation, state file and event file; no other fixture is claimed', async () => {

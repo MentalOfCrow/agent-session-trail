@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { envValue, homeOf, list, makeRef, refAt } from '../fsutil.js';
 import type { FindOptions } from '../options.js';
@@ -120,7 +120,7 @@ export async function openhandsRefFor(path: string): Promise<SessionRef> {
 export const openhandsClaims = (path: string): boolean =>
   basename(path) === OPENHANDS_BASE_STATE ||
   OPENHANDS_EVENT_FILE.test(basename(path)) ||
-  /[\\/]\.openhands[\\/]conversations[\\/]/.test(path) ||
+  /[\\/]\.openhands[\\/]conversations([\\/]|$)/.test(path) ||
   /[\\/]conversations[\\/][^\\/]+[\\/]base_state\.json$/.test(path) ||
   /[\\/]conversations[\\/][^\\/]+[\\/]events[\\/]event-\d+-[0-9a-fA-F-]{8,}\.json$/.test(path);
 
@@ -136,7 +136,12 @@ export const openhandsSniff = (head: string, path: string): boolean => {
   if (OPENHANDS_HEAD.test(head) || OPENHANDS_KIND.test(head)) return true;
   if (OPENHANDS_EVENT_FILE.test(basename(path))) return true;
   try {
-    return statSync(path).isDirectory() && (existsSync(join(path, OPENHANDS_BASE_STATE)) || existsSync(join(path, OPENHANDS_EVENTS)));
+    if (!statSync(path).isDirectory()) return false;
+    if (existsSync(join(path, OPENHANDS_BASE_STATE)) || existsSync(join(path, OPENHANDS_EVENTS))) return true;
+    // A conversations folder (the default one typed without its trailing
+    // slash, or a custom OPENHANDS_CONVERSATIONS_DIR): a child folder holds a
+    // conversation. openhandsRefFor then opens the one written last.
+    return readdirSync(path, { withFileTypes: true }).some((e) => e.isDirectory() && existsSync(join(path, e.name, OPENHANDS_BASE_STATE)));
   } catch {
     return false;
   }
