@@ -98,6 +98,8 @@ for (const r of rows) {
 
 `readEvents(ref)` streams the events of one session instead of folding them. For JSONL agents memory is bounded by the largest record. For agents that store whole JSON documents, and for event logs that must be replayed (Gemini CLI), memory is bounded by the largest session file.
 
+**Examples:** See [the runnable source examples](examples/) for daily cost, session Markdown, and tool counts. Run `npm install` in the checkout first.
+
 ## Schema
 
 Types live in `src/schema.ts`. `SCHEMA_VERSION` is 1. It changes only on a breaking change (a renamed or removed field, a changed meaning). New optional fields and new event kinds keep the version, so consumers must ignore event kinds they do not know.
