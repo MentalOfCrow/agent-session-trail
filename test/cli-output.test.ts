@@ -244,6 +244,21 @@ test('stats CSV keeps a synthetic model with comma, quote and newline in one fie
   assert.match(csv.err, /Not priced:/);
 });
 
+test('stats CSV shows a model name that looks like a formula as text', () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'agent-session-trail-csv-formula-')), 'claude');
+  const project = join(dir, 'projects', '-work-demo');
+  mkdirSync(project, { recursive: true });
+  const id = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  writeFileSync(join(project, id + '.jsonl'), JSON.stringify({
+    type: 'assistant', sessionId: id, uuid: 'ffff0002-0000-4000-8000-000000000002',
+    timestamp: '2026-01-01T00:00:01.000Z', version: '2.0.14', cwd: '/work/demo', requestId: 'req_formula',
+    message: { id: 'msg_formula', type: 'message', role: 'assistant', model: '=HYPERLINK("http://example.invalid","x")', content: [{ type: 'text', text: 'Done.' }], usage: { input_tokens: 10, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
+  }) + '\n');
+  const csv = run({ CLAUDE_CONFIG_DIR: dir }, 'stats', '--agent', 'claude-code', '--csv', '--no-cache', '--utc');
+  assert.equal(csv.code, 0, csv.err);
+  assert.match(csv.out, /^2026-01-01,claude-code,"'=HYPERLINK\(""http:\/\/example\.invalid"",""x""\)",,1,10,1,0,0,,0,1$/m);
+});
+
 test('doctor prints a file name with a newline in it on one line', { skip: process.platform === 'win32' && 'Windows file names cannot hold a newline' }, () => {
   const home = mkdtempSync(join(tmpdir(), 'agent-session-trail-doctor-name-'));
   const day = join(home, 'sessions', '2026', '11', '20');

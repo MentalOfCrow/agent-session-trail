@@ -369,10 +369,18 @@ async function cmdShow(a: Args): Promise<void> {
 /** The Model column of a stats row: the model, with the speed in brackets on rows of calls not served at the standard one. */
 const modelLabel = (r: { model: string; speed?: string }): string => (r.speed !== undefined ? `${r.model} (${r.speed})` : r.model);
 
+/**
+ * One CSV line (RFC 4180 quoting). Text fields stay on one physical line,
+ * like the table format. Model names and speeds come from session files,
+ * which anyone can write: a text cell starting with =, +, -, @, tab or
+ * carriage return is prefixed with an apostrophe so a spreadsheet shows it
+ * as text instead of running it as a formula (OWASP, "CSV Injection").
+ * Numbers are written as they are.
+ */
 function csvRow(values: (string | number)[]): string {
-  // Keep text fields on one physical line, like the table format.
   return values.map((value) => {
-    const text = field(String(value));
+    let text = field(String(value));
+    if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = "'" + text;
     return /[",]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
   }).join(',');
 }
