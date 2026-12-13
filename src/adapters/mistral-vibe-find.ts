@@ -11,6 +11,17 @@ export const META = 'meta.json';
 export const UNIFIED = 'unified';
 export const CURRENT = 'CURRENT';
 /**
+ * Where a 2.x subagent's session folder goes: `<parent session folder>/agents/`,
+ * named like any session folder with the agent's name as its prefix (the
+ * `task` tool, vibe/core/tools/builtins/task.py at v2.5.0 to v2.22, and
+ * the app server's create_child at v2.23 to v2.26.1, both
+ * `save_dir=<parent session dir>/agents`, `session_prefix=<agent>`). A
+ * subagent runs with its own fresh stats and the parent never adds them to
+ * its own, so these folders hold usage found nowhere else. Subagents cannot
+ * start subagents (task.py), so one level is listed.
+ */
+export const AGENTS_DIR = 'agents';
+/**
  * A 2.x session folder: `<session_prefix>_<YYYYmmdd>_<HHMMSS>_<first 8 chars
  * of the session id>` (SessionLogger.save_folder, v2.0.0 to v2.26.1). The
  * prefix is `session` unless `session_logging.session_prefix` says
@@ -95,6 +106,8 @@ function tomlString(quoted: string): string | undefined {
  * - 2.x: a folder directly under the root, named like a session folder,
  *   holding both `messages.jsonl` and `meta.json` (ref.file is the
  *   transcript). With `vibeSessionDir` any folder holding both is taken.
+ *   Its subagents' folders under `agents/` (see AGENTS_DIR) are listed
+ *   after it, unless `includeSubagents` is false.
  * - Unified (2.25.7 and later, every session since 3.0): `unified/<id>/`
  *   holding the store pointer `CURRENT` or the app server's `meta.json`
  *   (ref.file is the folder, ref.id the session id, which is the folder's
@@ -110,6 +123,15 @@ export async function* findVibe(options: FindOptions): AsyncGenerator<SessionRef
       if (!pair.some((e) => e.file && e.name === MESSAGES) || !pair.some((e) => e.file && e.name === META)) continue;
       const ref = await legacyRef(dir);
       if (since === undefined || Date.parse(ref.modifiedAt) >= since) yield ref;
+      if (options.includeSubagents === false) continue;
+      for (const sub of await list(join(dir, AGENTS_DIR))) {
+        if (!sub.dir || !FOLDER.test(sub.name)) continue;
+        const subDir = join(dir, AGENTS_DIR, sub.name);
+        const files = await list(subDir);
+        if (!files.some((e) => e.file && e.name === MESSAGES) || !files.some((e) => e.file && e.name === META)) continue;
+        const subRef = await legacyRef(subDir);
+        if (since === undefined || Date.parse(subRef.modifiedAt) >= since) yield subRef;
+      }
     }
     const unified = join(root, UNIFIED);
     for (const entry of await list(unified)) {
@@ -144,6 +166,14 @@ async function legacyRef(dir: string): Promise<SessionRef> {
   const ids = await readMetaHead(join(dir, META));
   const id = ids.sessionId ?? FOLDER.exec(basename(dir))?.[1] ?? basename(dir);
   const ref = await refAt('mistral-vibe', join(dir, MESSAGES), id, {});
+  const container = dirname(dir);
+  if (basename(container) === AGENTS_DIR && FOLDER.test(basename(dirname(container)))) {
+    // A subagent: the parent is the session folder holding `agents/`.
+    const parentDir = dirname(container);
+    ref.parentSessionId = (await readMetaHead(join(parentDir, META))).sessionId ?? FOLDER.exec(basename(parentDir))?.[1] ?? basename(parentDir);
+    const agent = /^(.+)_\d{8}_\d{6}_[^_]+$/.exec(basename(dir))?.[1];
+    ref.subagent = agent ? { type: agent } : {};
+  }
   const metadata = await stat(join(dir, META)).catch(() => undefined);
   if (metadata && metadata.mtimeMs > Date.parse(ref.modifiedAt)) ref.modifiedAt = metadata.mtime.toISOString();
   return ref;

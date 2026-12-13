@@ -279,3 +279,28 @@ test('Vibe doctor reports drift in both layouts and is clean on the fixtures', a
   const custom = await runDoctor({ ...base, home: NO_HOME, vibeSessionDir: CUSTOM_ROOT });
   assert.equal(custom.clean, true, JSON.stringify(custom.agents[0]?.versions));
 });
+
+test('Vibe 2.x subagent folders under agents/ are found, linked to their parent, and counted once', async () => {
+  const home = copyHome();
+  const main = join(home, '.vibe', 'logs', 'session', 'session_20261120_090000_11111111');
+  const sub = join(main, 'agents', 'explore_20261120_090100_cccccccc');
+  mkdirSync(sub, { recursive: true });
+  writeFileSync(join(sub, 'meta.json'), JSON.stringify({
+    session_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', start_time: '2026-11-20T09:01:00Z', end_time: '2026-11-20T09:01:30Z',
+    environment: { working_directory: '/work/demo' }, parent_session_id: null,
+    stats: { session_prompt_tokens: 300, session_completion_tokens: 40, session_total_llm_tokens: 340 },
+    total_messages: 2,
+  }, null, 2));
+  writeFileSync(join(sub, 'messages.jsonl'), '{"role":"user","message_id":"u","content":"Find the routes"}\n{"role":"assistant","message_id":"a","content":"Found them."}\n');
+  const found = await refs({ ...base, home });
+  const subRef = found.find((r) => r.id === 'cccccccc-cccc-4ccc-8ccc-cccccccccccc')!;
+  assert.ok(subRef, 'subagent listed');
+  assert.equal(subRef.parentSessionId, '11111111-1111-4111-8111-111111111111');
+  assert.deepEqual(subRef.subagent, { type: 'explore' });
+  assert.ok(found.findIndex((r) => r.id === '11111111-1111-4111-8111-111111111111') < found.indexOf(subRef));
+  const { events } = await collect(subRef);
+  assert.deepEqual(usageOf(events).map((u) => [u.input, u.output]), [[300, 40]]);
+  assert.equal((await refs({ ...base, home, includeSubagents: false })).some((r) => r.id === subRef.id), false);
+  assert.equal(await detectAgent(join(sub, 'messages.jsonl')), 'mistral-vibe');
+  assert.deepEqual((await mistralVibe.refFor(sub)).parentSessionId, '11111111-1111-4111-8111-111111111111');
+});
