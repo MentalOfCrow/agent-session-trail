@@ -14,11 +14,11 @@ import { quietSqliteWarning } from './warnings.js';
 const HELP = `agent-session-trail: read coding agents' session histories
 
 Usage:
-  agent-session-trail list [--agent <a>] [--limit <n>] [--subagents] [--no-peek] [--json]
+  agent-session-trail list [--agent <a[,a...]>] [--limit <n>] [--subagents] [--no-peek] [--json]
   agent-session-trail show <id|path> [--json | --ndjson] [--full] [--meta]
-  agent-session-trail stats [--agent <a>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--utc] [--json]
+  agent-session-trail stats [--agent <a[,a...]>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--utc] [--json]
                        [--no-cache] [--workers <n>]
-  agent-session-trail doctor [--agent <a>] [--file <path>]... [--json] [--strict] [--redact]
+  agent-session-trail doctor [--agent <a[,a...]>] [--file <path>]... [--json] [--strict] [--redact]
 
 Agents: ${AGENTS.join(', ')}.
 Each agent's sessions are read from its default folder or the variable the
@@ -152,8 +152,16 @@ const flag = (a: Args, f: string): string | undefined => a.flags.get(f)?.at(-1);
 function agentsOf(a: Args): AgentId[] | undefined {
   const v = a.flags.get('agent');
   if (!v) return undefined;
-  for (const x of v) if (!AGENTS.includes(x as AgentId)) fail(`unknown agent "${x}" (use ${AGENTS.join(' or ')})`);
-  return v as AgentId[];
+  const names: string[] = [];
+  for (const value of v) {
+    for (const part of value.split(',')) {
+      const name = part.trim();
+      if (!name) fail(`empty agent name in --agent "${value}"`);
+      if (!AGENTS.includes(name as AgentId)) fail(`unknown agent "${name}" (use ${AGENTS.join(' or ')})`);
+      if (!names.includes(name)) names.push(name);
+    }
+  }
+  return names as AgentId[];
 }
 
 function findOptions(a: Args): FindOptions {

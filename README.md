@@ -183,11 +183,13 @@ The cache file is `~/Library/Caches/agent-session-trail/usage-v1.json` on macOS,
 ## CLI
 
 ```
-agent-session-trail list [--agent <a>] [--limit <n>] [--subagents] [--no-peek] [--json]
+agent-session-trail list [--agent <a[,a...]>] [--limit <n>] [--subagents] [--no-peek] [--json]
 agent-session-trail show <id|path> [--json | --ndjson] [--full] [--meta]
-agent-session-trail stats [--agent <a>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--utc] [--json] [--no-cache] [--workers <n>]
-agent-session-trail doctor [--agent <a>] [--file <path>]... [--json] [--strict] [--redact]
+agent-session-trail stats [--agent <a[,a...]>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--utc] [--json] [--no-cache] [--workers <n>]
+agent-session-trail doctor [--agent <a[,a...]>] [--file <path>]... [--json] [--strict] [--redact]
 ```
+
+`--agent` can be given more than once or as a comma-separated list (`--agent claude-code,codex`); repeats are ignored.
 
 `show` takes a session id, a file, a folder, or `<database>#<sessionId>` for agents that keep many sessions in one database.
 
