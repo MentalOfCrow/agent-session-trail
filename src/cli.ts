@@ -16,7 +16,7 @@ const HELP = `agent-session-trail: read coding agents' session histories
 Usage:
   agent-session-trail list [--agent <a[,a...]>] [--limit <n>] [--subagents] [--no-peek] [--json]
   agent-session-trail show <id|path> [--json | --ndjson] [--full] [--meta]
-  agent-session-trail stats [--agent <a[,a...]>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--utc] [--json]
+  agent-session-trail stats [--agent <a[,a...]>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--utc] [--json | --csv]
                        [--no-cache] [--workers <n>]
   agent-session-trail doctor [--agent <a[,a...]>] [--file <path>]... [--json] [--strict] [--redact]
 
@@ -57,7 +57,7 @@ interface Args {
   flags: Map<string, string[]>;
 }
 
-const BOOLEAN = new Set(['json', 'ndjson', 'full', 'meta', 'utc', 'strict', 'redact', 'subagents', 'no-peek', 'no-cache', 'help', 'version']);
+const BOOLEAN = new Set(['json', 'csv', 'ndjson', 'full', 'meta', 'utc', 'strict', 'redact', 'subagents', 'no-peek', 'no-cache', 'help', 'version']);
 
 /**
  * The options each command takes, and how many positional arguments. A
@@ -69,7 +69,7 @@ const BOOLEAN = new Set(['json', 'ndjson', 'full', 'meta', 'utc', 'strict', 'red
 const COMMANDS: Record<string, { flags: readonly string[]; positional: number }> = {
   list: { flags: ['agent', 'limit', 'subagents', 'no-peek', 'json'], positional: 0 },
   show: { flags: ['json', 'ndjson', 'full', 'meta'], positional: 1 },
-  stats: { flags: ['agent', 'since', 'until', 'utc', 'json', 'no-cache', 'workers'], positional: 0 },
+  stats: { flags: ['agent', 'since', 'until', 'utc', 'json', 'csv', 'no-cache', 'workers'], positional: 0 },
   doctor: { flags: ['agent', 'file', 'json', 'strict', 'redact'], positional: 0 },
 };
 const GLOBAL_FLAGS = ['help', 'version'];
@@ -369,7 +369,17 @@ async function cmdShow(a: Args): Promise<void> {
 /** The Model column of a stats row: the model, with the speed in brackets on rows of calls not served at the standard one. */
 const modelLabel = (r: { model: string; speed?: string }): string => (r.speed !== undefined ? `${r.model} (${r.speed})` : r.model);
 
+function csvRow(values: (string | number)[]): string {
+  // Keep text fields on one physical line, like the table format.
+  return values.map((value) => {
+    const text = field(String(value));
+    return /[",]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
+  }).join(',');
+}
+
 async function cmdStats(a: Args): Promise<void> {
+  const csv = has(a, 'csv');
+  if (csv && has(a, 'json')) fail('--csv and --json cannot be used together');
   const opts: CollectUsageOptions = { ...findOptions(a), utc: has(a, 'utc'), cache: !has(a, 'no-cache') };
   const since = flag(a, 'since');
   const until = flag(a, 'until');
@@ -418,12 +428,21 @@ async function cmdStats(a: Args): Promise<void> {
     return;
   }
   const usd = (x: number): string => `$${x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const lines = [['Date', 'Agent', 'Model', 'Calls', 'Input', 'Output', 'Cache read', 'Cache write', 'Cost']];
-  for (const r of rows) {
-    lines.push([r.date, r.agent, modelLabel(r), n(r.calls), n(r.usage.input), n(r.usage.output), n(r.usage.cacheRead), n(r.usage.cacheWrite), r.calls === r.unpricedCalls ? '' : usd(r.cost)]);
+  if (csv) {
+    out('date,agent,model,speed,calls,input,output,cache_read,cache_write,cost,recorded_cost,unpriced_calls');
+    for (const r of rows) {
+      out(csvRow([r.date, r.agent, r.model, r.speed ?? '', r.calls, r.usage.input, r.usage.output,
+        r.usage.cacheRead, r.usage.cacheWrite, r.calls === r.unpricedCalls ? '' : r.cost,
+        r.recordedCost, r.unpricedCalls]));
+    }
+  } else {
+    const lines = [['Date', 'Agent', 'Model', 'Calls', 'Input', 'Output', 'Cache read', 'Cache write', 'Cost']];
+    for (const r of rows) {
+      lines.push([r.date, r.agent, modelLabel(r), n(r.calls), n(r.usage.input), n(r.usage.output), n(r.usage.cacheRead), n(r.usage.cacheWrite), r.calls === r.unpricedCalls ? '' : usd(r.cost)]);
+    }
+    lines.push(['Total', '', '', n(total.calls), n(total.input), n(total.output), n(total.cacheRead), n(total.cacheWrite), usd(total.cost)]);
+    out(table(lines, new Set([3, 4, 5, 6, 7, 8])));
   }
-  lines.push(['Total', '', '', n(total.calls), n(total.input), n(total.output), n(total.cacheRead), n(total.cacheWrite), usd(total.cost)]);
-  out(table(lines, new Set([3, 4, 5, 6, 7, 8])));
   const notes: string[] = [];
   if (report.unreadable) {
     // Without this line a locked database, or every SQLite store on an older Node, would just be absent from the totals.
@@ -455,7 +474,8 @@ async function cmdStats(a: Args): Promise<void> {
       notes.push(`  ${field(key)} (${plural(calls, 'call')}): ${why}`);
     }
   }
-  out('\n' + notes.join('\n'));
+  if (csv) process.stderr.write(escapeControls(notes.join('\n')) + '\n');
+  else out('\n' + notes.join('\n'));
 }
 
 function printDoctor(r: DoctorReport): void {

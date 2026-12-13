@@ -53,6 +53,25 @@ test('stats prints per-day, per-model totals', () => {
   assert.equal(run('stats', '--since', 'yesterday').code, 2);
 });
 
+test('stats CSV writes only data to stdout and rejects JSON with CSV', () => {
+  const csv = run('stats', '--csv', '--utc', '--no-cache');
+  assert.equal(csv.code, 0, csv.err);
+  const [header, ...rows] = csv.out.trimEnd().split('\n');
+  assert.equal(header, 'date,agent,model,speed,calls,input,output,cache_read,cache_write,cost,recorded_cost,unpriced_calls');
+  const json = JSON.parse(run('stats', '--json', '--utc', '--no-cache').out) as {
+    rows: { cost: number; calls: number; unpricedCalls: number }[];
+  };
+  assert.equal(rows.length, json.rows.length);
+  assert.ok(json.rows.some((row) => row.calls !== row.unpricedCalls && row.cost > 0));
+  for (const [index, row] of json.rows.entries()) {
+    assert.equal(rows[index]!.split(',')[9], row.calls === row.unpricedCalls ? '' : String(row.cost));
+  }
+  assert.doesNotMatch(csv.out, /Prices:|Total/);
+  assert.match(csv.err, /Prices:/);
+  assert.equal(run('stats', '--csv', '--json').code, 2);
+  assert.match(run('stats', '--csv', '--json').err, /--csv and --json/);
+});
+
 test('stats names the sessions it could not read, in text and JSON, and says so for none', () => {
   const xdg = mkdtempSync(join(tmpdir(), 'agent-session-trail-cli-unreadable-'));
   mkdirSync(join(xdg, 'opencode'));
