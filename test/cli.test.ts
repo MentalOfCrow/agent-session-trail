@@ -10,8 +10,12 @@ import { CLAUDE_DIR, CLAUDE_DRIFT, CODEX_HOME, HAS_SQLITE, isolatedEnv } from '.
 const CLI = fileURLToPath(new URL('../src/cli.js', import.meta.url));
 
 function run(...args: string[]) {
+  return runInZone('UTC', ...args);
+}
+
+function runInZone(zone: string, ...args: string[]) {
   const r = spawnSync(process.execPath, [CLI, ...args], {
-    env: isolatedEnv({ CLAUDE_CONFIG_DIR: CLAUDE_DIR, CODEX_HOME, TZ: 'UTC' }),
+    env: isolatedEnv({ CLAUDE_CONFIG_DIR: CLAUDE_DIR, CODEX_HOME, TZ: zone }),
     encoding: 'utf8',
   });
   return { code: r.status, out: r.stdout, err: r.stderr };
@@ -41,6 +45,18 @@ test('show prints text, JSON and NDJSON for an id prefix', () => {
   const nd = run('show', '33333333', '--ndjson').out.trim().split('\n');
   assert.equal(nd.length, json.events.length);
   assert.equal(run('show', 'zzzz').code, 2);
+});
+
+test('show --utc switches both the session range and event times to UTC', () => {
+  const local = runInZone('America/Los_Angeles', 'show', '1111');
+  assert.equal(local.code, 0, local.err);
+  assert.match(local.out, /^Time: 2026-11-20 02:00 to 2026-11-20 02:40$/m);
+  assert.match(local.out, /^02:00  tool call Read/m);
+
+  const utc = runInZone('America/Los_Angeles', 'show', '1111', '--utc');
+  assert.equal(utc.code, 0, utc.err);
+  assert.match(utc.out, /^Time: 2026-11-20 10:00 to 2026-11-20 10:40 \(UTC\)$/m);
+  assert.match(utc.out, /^10:00  tool call Read/m);
 });
 
 test('stats prints per-day, per-model totals', () => {

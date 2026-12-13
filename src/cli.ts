@@ -15,7 +15,7 @@ const HELP = `agent-session-trail: read coding agents' session histories
 
 Usage:
   agent-session-trail list [--agent <a[,a...]>] [--limit <n>] [--subagents] [--no-peek] [--json]
-  agent-session-trail show <id|path> [--json | --ndjson] [--full] [--meta]
+  agent-session-trail show <id|path> [--json | --ndjson] [--full] [--meta] [--utc]
   agent-session-trail stats [--agent <a[,a...]>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--utc] [--json | --csv]
                        [--no-cache] [--workers <n>]
   agent-session-trail doctor [--agent <a[,a...]>] [--file <path>]... [--json] [--strict] [--redact]
@@ -41,6 +41,7 @@ when neither exists none is created (Node 22.15 or later).
            listed session are read for its folder and title.
   show     One session as text, as one JSON document (--json) or as one event
            per line (--ndjson). --meta includes bookkeeping records.
+           --utc prints the text header and event times in UTC.
   stats    Tokens and dollar cost per day, agent and model; model calls
            repeated across files are counted once. Unchanged sessions come
            from a cache, changed ones are read in parallel.
@@ -68,7 +69,7 @@ const BOOLEAN = new Set(['json', 'csv', 'ndjson', 'full', 'meta', 'utc', 'strict
  */
 const COMMANDS: Record<string, { flags: readonly string[]; positional: number }> = {
   list: { flags: ['agent', 'limit', 'subagents', 'no-peek', 'json'], positional: 0 },
-  show: { flags: ['json', 'ndjson', 'full', 'meta'], positional: 1 },
+  show: { flags: ['json', 'ndjson', 'full', 'meta', 'utc'], positional: 1 },
   stats: { flags: ['agent', 'since', 'until', 'utc', 'json', 'csv', 'no-cache', 'workers'], positional: 0 },
   doctor: { flags: ['agent', 'file', 'json', 'strict', 'redact'], positional: 0 },
 };
@@ -174,10 +175,11 @@ const out = (s: string): void => {
 };
 const n = (x: number): string => x.toLocaleString('en-US');
 
-function localTime(iso: string | undefined): string {
+function formatTime(iso: string | undefined, utc = false): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
+  if (utc) return d.toISOString().slice(0, 16).replace('T', ' ');
   const p = (x: number) => String(x).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
@@ -243,7 +245,7 @@ async function cmdList(a: Args): Promise<void> {
   }
   const lines = [['Modified', 'Agent', 'Id', 'Size', ...(peek ? ['Folder', 'Title'] : [])]];
   for (const r of rows) {
-    lines.push([localTime(r.ref.modifiedAt), r.ref.agent, field(r.ref.id), size(r.ref), ...(peek ? [field(r.cwd ?? ''), oneLine(r.title ?? '', 50)] : [])]);
+    lines.push([formatTime(r.ref.modifiedAt), r.ref.agent, field(r.ref.id), size(r.ref), ...(peek ? [field(r.cwd ?? ''), oneLine(r.title ?? '', 50)] : [])]);
   }
   out(table(lines, new Set([3])));
   const more = refs.length - shown.length;
@@ -343,11 +345,12 @@ async function cmdShow(a: Args): Promise<void> {
   }
   const full = has(a, 'full');
   const meta = has(a, 'meta');
+  const utc = has(a, 'utc');
   const lines: string[] = [];
   for await (const e of readEvents(ref, { onRecord })) {
     b.add(e);
     const d = e.kind === 'meta' && meta ? `meta ${field(e.type)}` : describe(e, full);
-    if (d !== undefined) lines.push(`${localTime(e.timestamp).slice(11) || '     '}  ${d}`);
+    if (d !== undefined) lines.push(`${formatTime(e.timestamp, utc).slice(11) || '     '}  ${d}`);
   }
   const s = b.result();
   out(`${s.agent} session ${field(s.id)}`);
@@ -355,7 +358,7 @@ async function cmdShow(a: Args): Promise<void> {
   if (s.title) out(`Title: ${field(s.title)}`);
   if (s.cwd) out(`Folder: ${field(s.cwd)}${s.gitBranch ? ` (branch ${field(s.gitBranch)})` : ''}`);
   if (s.parentSessionId) out(`Parent session: ${field(s.parentSessionId)}${s.subagent?.type ? ` (${field(s.subagent.type)})` : ''}`);
-  out(`Time: ${localTime(s.startedAt)} to ${localTime(s.endedAt)}`);
+  out(`Time: ${formatTime(s.startedAt, utc)} to ${formatTime(s.endedAt, utc)}${utc ? ' (UTC)' : ''}`);
   if (s.agentVersions.length) out(`Agent version: ${s.agentVersions.map(field).join(', ')}`);
   if (s.models.length) out(`Models: ${s.models.map(field).join(', ')}`);
   const c = s.counts;

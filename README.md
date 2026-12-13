@@ -186,7 +186,7 @@ The cache file is `~/Library/Caches/agent-session-trail/usage-v1.json` on macOS,
 
 ```
 agent-session-trail list [--agent <a[,a...]>] [--limit <n>] [--subagents] [--no-peek] [--json]
-agent-session-trail show <id|path> [--json | --ndjson] [--full] [--meta]
+agent-session-trail show <id|path> [--json | --ndjson] [--full] [--meta] [--utc]
 agent-session-trail stats [--agent <a[,a...]>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--utc] [--json | --csv] [--no-cache] [--workers <n>]
 agent-session-trail doctor [--agent <a[,a...]>] [--file <path>]... [--json] [--strict] [--redact]
 ```
@@ -194,6 +194,7 @@ agent-session-trail doctor [--agent <a[,a...]>] [--file <path>]... [--json] [--s
 `--agent` can be given more than once or as a comma-separated list (`--agent claude-code,codex`); repeats are ignored.
 
 `show` takes a session id, a file, a folder, or `<database>#<sessionId>` for agents that keep many sessions in one database.
+Text output uses local time by default. Use `show <id|path> --utc` to display the session range and event times in UTC. JSON and NDJSON output stay unchanged.
 
 Stats CSV contains one header and one row per date, agent, model and speed. Unpriced rows have an empty cost. Diagnostics go to standard error. A text cell starting with `=`, `+`, `-` or `@` gets a leading apostrophe, so a spreadsheet shows it as text. When opening the CSV in a spreadsheet, import text columns as text to preserve model names.
 
